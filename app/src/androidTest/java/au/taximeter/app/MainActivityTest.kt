@@ -1,6 +1,8 @@
 package au.taximeter.app
 
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -14,8 +16,10 @@ class MainActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launchesAndShowsMeter() {
+    fun launchesReadyToStart() {
         composeRule.onNodeWithText("Taxi Meter").assertExists()
-        composeRule.onNodeWithText("$0.00").assertExists()
+        composeRule.onNodeWithTag("status").assertTextEquals("Ready")
+        composeRule.onNodeWithTag("fare").assertTextEquals("$0.00")
+        composeRule.onNodeWithText("Start").assertExists()
     }
 }

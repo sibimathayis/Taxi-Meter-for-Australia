@@ -1,0 +1,206 @@
+package au.taximeter.fare.trip
+
+import au.taximeter.fare.Fare
+import au.taximeter.fare.FareMeter
+import au.taximeter.fare.tariff.PublicHolidayCalendar
+import au.taximeter.fare.tariff.StateTariff
+import java.time.Instant
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** One position reading from the phone's GPS. */
+data class LocationFix(
+    val latitude: Double,
+    val longitude: Double,
+    /** Estimated horizontal accuracy, in metres (68% confidence, as Android reports it). */
+    val accuracyMetres: Double,
+    /** When the fix was taken, on the same monotonic clock passed to [TripMeter]'s other calls. */
+    val elapsedMillis: Long,
+)
+
+enum class TripState { READY, RUNNING, PAUSED, STOPPED }
+
+/** What the meter screen shows at a moment in time. */
+data class MeterReading(
+    val state: TripState,
+    /** The fare so far, or null before the trip starts. */
+    val fare: Fare?,
+    val distanceKm: Double,
+    /** Time the meter has been running, not counting pauses. */
+    val elapsedMillis: Long,
+    /** Accuracy of the last usable GPS fix, or null if there has not been one this trip. */
+    val gpsAccuracyMetres: Double?,
+)
+
+/**
+ * A finished trip, handed to the trip summary (KAN-8). It holds the metered fare only; extras such
+ * as tolls and booking fees are added by the summary.
+ */
+data class CompletedTrip(
+    val startedAt: Instant,
+    val endedAt: Instant,
+    val areaName: String,
+    val fare: Fare,
+    val distanceKm: Double,
+    val chargedDistanceKm: Double,
+    val waitingSeconds: Double,
+    /** Time the meter was running, not counting pauses. */
+    val meteredMillis: Long,
+)
+
+/**
+ * Runs one trip from Start to Stop, turning GPS fixes into movement for a [FareMeter].
+ *
+ * Times passed in as `nowMillis` and [LocationFix.elapsedMillis] must come from one monotonic
+ * clock (on Android, `SystemClock.elapsedRealtime()` and `Location.elapsedRealtimeNanos`), so a
+ * change to the phone's wall clock can't change the fare. Wall-clock [Instant]s are only used to
+ * pick the tariff (day, night, peak) and for the record of the trip.
+ *
+ * While running, every millisecond between Start (or Resume) and Pause (or Stop) is charged:
+ * either as part of a movement between two GPS fixes, or as waiting time when no position is
+ * known, such as before the first fix. Paused time is not charged.
+ *
+ * Fixes are filtered before they reach the fare:
+ * - fixes less accurate than [maxAccuracyMetres] are skipped, and the next good fix covers the gap;
+ * - a jump faster than [maxSpeedKmh] is treated as a GPS glitch and skipped the same way;
+ * - movement shorter than [minMoveMetres] is treated as GPS drift while standing still, and charged
+ *   as waiting time with no distance.
+ *
+ * Not thread safe: call it from one thread.
+ */
+class TripMeter(
+    private val tariff: StateTariff,
+    private val areaId: String,
+    private val holidays: PublicHolidayCalendar = PublicHolidayCalendar.NONE,
+    private val maxAccuracyMetres: Double = 25.0,
+    private val maxSpeedKmh: Double = 200.0,
+    private val minMoveMetres: Double = 3.0,
+) {
+    var state: TripState = TripState.READY
+        private set
+
+    private var meter: FareMeter? = null
+    private var startedAt: Instant? = null
+    private var meteredMillis = 0L
+    private var runningSince = 0L
+    private var lastAccuracy: Double? = null
+
+    // The point up to which time has been charged, and where the vehicle was then (if known).
+    private var anchorMillis = 0L
+    private var anchorFix: LocationFix? = null
+
+    /** Starts the meter. Only allowed once, from [TripState.READY]. */
+    fun start(startedAt: Instant, nowMillis: Long) {
+        check(state == TripState.READY) { "Trip already started" }
+        meter = FareMeter(tariff, areaId, startedAt, holidays)
+        this.startedAt = startedAt
+        state = TripState.RUNNING
+        beginRunning(nowMillis)
+    }
+
+    /** Stops charging until [resume]. Movement while paused is not charged. */
+    fun pause(nowMillis: Long) {
+        check(state == TripState.RUNNING) { "Can only pause a running trip" }
+        endRunning(nowMillis)
+        state = TripState.PAUSED
+    }
+
+    fun resume(nowMillis: Long) {
+        check(state == TripState.PAUSED) { "Can only resume a paused trip" }
+        state = TripState.RUNNING
+        beginRunning(nowMillis)
+    }
+
+    /** Ends the trip and returns it for the trip summary. */
+    fun stop(endedAt: Instant, nowMillis: Long): CompletedTrip {
+        check(state == TripState.RUNNING || state == TripState.PAUSED) { "Trip is not in progress" }
+        if (state == TripState.RUNNING) endRunning(nowMillis)
+        state = TripState.STOPPED
+        val meter = meter!!
+        return CompletedTrip(
+            startedAt = startedAt!!,
+            endedAt = endedAt,
+            areaName = meter.area.name,
+            fare = meter.fare(),
+            distanceKm = meter.distanceKm,
+            chargedDistanceKm = meter.chargedDistanceKm,
+            waitingSeconds = meter.waitingTimeSeconds,
+            meteredMillis = meteredMillis,
+        )
+    }
+
+    /**
+     * Feeds one GPS fix to the meter. Returns true if the fix was used, false if it was ignored
+     * (meter not running, or the fix was filtered out).
+     */
+    fun onLocation(fix: LocationFix): Boolean {
+        if (state != TripState.RUNNING) return false
+        if (!fix.accuracyMetres.isFinite() || fix.accuracyMetres > maxAccuracyMetres) return false
+        val meter = meter!!
+        val previous = anchorFix
+        if (previous == null) {
+            // First position since Start or Resume: the time until now is waiting time.
+            if (fix.elapsedMillis > anchorMillis) {
+                meter.recordWaiting((fix.elapsedMillis - anchorMillis) / 1000.0)
+                anchorMillis = fix.elapsedMillis
+            }
+            anchorFix = fix
+            lastAccuracy = fix.accuracyMetres
+            return true
+        }
+        if (fix.elapsedMillis <= anchorMillis) return false // stale or duplicate fix
+        val seconds = (fix.elapsedMillis - anchorMillis) / 1000.0
+        val metres = distanceMetres(previous, fix)
+        if (metres / seconds * 3.6 > maxSpeedKmh) return false
+        meter.record(if (metres < minMoveMetres) 0.0 else metres, seconds)
+        anchorMillis = fix.elapsedMillis
+        anchorFix = fix
+        lastAccuracy = fix.accuracyMetres
+        return true
+    }
+
+    /** What the meter shows at [nowMillis]. */
+    fun reading(nowMillis: Long): MeterReading {
+        val meter = meter
+        val running = if (state == TripState.RUNNING) (nowMillis - runningSince).coerceAtLeast(0) else 0
+        return MeterReading(
+            state = state,
+            fare = meter?.fare(),
+            distanceKm = meter?.distanceKm ?: 0.0,
+            elapsedMillis = meteredMillis + running,
+            gpsAccuracyMetres = lastAccuracy,
+        )
+    }
+
+    private fun beginRunning(nowMillis: Long) {
+        runningSince = nowMillis
+        anchorMillis = nowMillis
+        anchorFix = null // a position from before a pause must not count distance driven while paused
+    }
+
+    private fun endRunning(nowMillis: Long) {
+        // Time since the last fix is charged as waiting: with no newer position, there is no
+        // distance to charge.
+        if (nowMillis > anchorMillis) meter!!.recordWaiting((nowMillis - anchorMillis) / 1000.0)
+        meteredMillis += (nowMillis - runningSince).coerceAtLeast(0)
+        anchorMillis = nowMillis
+        anchorFix = null
+    }
+
+    companion object {
+        private const val EARTH_RADIUS_METRES = 6_371_008.8
+
+        /** Great-circle (haversine) distance between two fixes, in metres. */
+        fun distanceMetres(a: LocationFix, b: LocationFix): Double {
+            val lat1 = Math.toRadians(a.latitude)
+            val lat2 = Math.toRadians(b.latitude)
+            val dLat = lat2 - lat1
+            val dLon = Math.toRadians(b.longitude - a.longitude)
+            val h = sin(dLat / 2) * sin(dLat / 2) + cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
+            return 2 * EARTH_RADIUS_METRES * asin(min(1.0, sqrt(h)))
+        }
+    }
+}
