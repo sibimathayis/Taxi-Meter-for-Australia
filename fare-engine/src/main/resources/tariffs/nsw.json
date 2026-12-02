@@ -1,0 +1,59 @@
+{
+  "state": "NSW",
+  "timeZone": "Australia/Sydney",
+  "source": "Transport for NSW, Rank and hail taxi fares and charges (https://transportnsw.info/travel-info/ways-to-get-around/taxi-hire-vehicle/rank-hail-taxi-fares-charges), which cites the Point to Point Transport (Fares) Order 2026 No. 2. Checked 2026-12-02.",
+  "speedThresholdKmh": 26,
+  "areas": {
+    "urban": {
+      "name": "Urban",
+      "hiringCharge": "5.17",
+      "waitingPerMinute": "1.13",
+      "distanceRates": {
+        "day": [
+          { "fromKm": 0, "perKm": "2.61" },
+          { "fromKm": 12, "perKm": "2.37" }
+        ],
+        "night": [
+          { "fromKm": 0, "perKm": "3.10" },
+          { "fromKm": 12, "perKm": "2.82" }
+        ]
+      },
+      "defaultDistanceRate": "day",
+      "distanceRateRules": [
+        { "rate": "night", "when": { "on": ["EVERY_DAY"], "from": "22:00", "to": "06:00" } }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Peak time hiring charge",
+          "amount": "2.65",
+          "when": { "on": ["FRIDAY", "SATURDAY", "DAY_BEFORE_PUBLIC_HOLIDAY"], "from": "22:00", "to": "06:00" }
+        }
+      ]
+    },
+    "country": {
+      "name": "Country",
+      "hiringCharge": "5.29",
+      "waitingPerMinute": "1.081",
+      "distanceRates": {
+        "day": [
+          { "fromKm": 0, "perKm": "2.49" },
+          { "fromKm": 12, "perKm": "3.41" }
+        ],
+        "night": [
+          { "fromKm": 0, "perKm": "2.97" },
+          { "fromKm": 12, "perKm": "4.07" }
+        ],
+        "holiday": [
+          { "fromKm": 0, "perKm": "2.97" },
+          { "fromKm": 12, "perKm": "4.07" }
+        ]
+      },
+      "defaultDistanceRate": "day",
+      "distanceRateRules": [
+        { "rate": "night", "when": { "on": ["EVERY_DAY"], "from": "22:00", "to": "06:00" } },
+        { "rate": "holiday", "when": { "on": ["SUNDAY", "PUBLIC_HOLIDAY"], "from": "06:00", "to": "22:00" } }
+      ],
+      "extraHiringCharges": []
+    }
+  }
+}

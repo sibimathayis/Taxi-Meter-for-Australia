@@ -24,3 +24,21 @@ A driver-facing taxi meter Android app, written in Kotlin. NSW fares come first.
 ```
 
 CI runs the unit tests and builds the debug APK on every pull request.
+
+## Fare engine
+
+`fare-engine` works out the metered fare from flagfall, distance, waiting time and the night,
+peak and holiday tariffs. Rates live in JSON files under
+`fare-engine/src/main/resources/tariffs/`, one per state (`nsw.json` today). To add a state,
+add a file there with the same shape.
+
+```kotlin
+val nsw = TariffLoader.forState("NSW")
+val meter = FareMeter(nsw, "urban", startedAt = Instant.now(), holidays = PublicHolidayCalendar.NONE)
+meter.record(distanceMetres = 120.0, durationSeconds = 10.0) // call for each GPS update
+val fare = meter.fare() // hiringCharge, extraCharges, distanceCharge, waitingCharge, total
+```
+
+Movement at or above the tariff's speed threshold (26 km/h in NSW) is charged by distance, and
+slower movement by waiting time. The distance rate and peak charge are fixed by the trip's start
+time. Part cents are dropped, so the fare never goes above the regulated maximum.
