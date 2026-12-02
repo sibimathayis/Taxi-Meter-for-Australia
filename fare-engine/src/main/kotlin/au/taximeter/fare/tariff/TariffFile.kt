@@ -1,0 +1,39 @@
+package au.taximeter.fare.tariff
+
+import kotlinx.serialization.Serializable
+
+// Shape of a tariff JSON file (see src/main/resources/tariffs/). These classes mirror the file
+// one to one; [TariffLoader] validates them and turns them into the domain model in Tariff.kt.
+// Money amounts are strings such as "2.61" so they never pass through floating point.
+
+@Serializable
+internal data class TariffFile(
+    val state: String,
+    val timeZone: String,
+    val source: String,
+    val speedThresholdKmh: Int,
+    val areas: Map<String, AreaFile>,
+)
+
+@Serializable
+internal data class AreaFile(
+    val name: String,
+    val hiringCharge: String,
+    val waitingPerMinute: String,
+    val distanceRates: Map<String, List<BandFile>>,
+    val defaultDistanceRate: String,
+    val distanceRateRules: List<RateRuleFile> = emptyList(),
+    val extraHiringCharges: List<ExtraChargeFile> = emptyList(),
+)
+
+@Serializable
+internal data class BandFile(val fromKm: Int, val perKm: String)
+
+@Serializable
+internal data class RateRuleFile(val rate: String, val `when`: WindowFile)
+
+@Serializable
+internal data class ExtraChargeFile(val name: String, val amount: String, val `when`: WindowFile)
+
+@Serializable
+internal data class WindowFile(val on: List<String>, val from: String, val to: String)
