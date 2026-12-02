@@ -1,0 +1,266 @@
+package au.taximeter.app.meter
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import au.taximeter.app.ui.theme.TaxiMeterTheme
+import au.taximeter.fare.Charge
+import au.taximeter.fare.Fare
+import au.taximeter.fare.Money
+import au.taximeter.fare.trip.MeterReading
+import au.taximeter.fare.trip.TripState
+
+/** The meter screen, wired to its [MeterViewModel], GPS and the location permission prompt. */
+@Composable
+fun MeterRoute(modifier: Modifier = Modifier, viewModel: MeterViewModel = viewModel()) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        // Approximate location alone is not accurate enough to measure a fare.
+        if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+            permissionDenied = false
+            viewModel.start()
+        } else {
+            permissionDenied = true
+        }
+    }
+
+    // The driver may have turned location on in Settings and come back.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshGpsEnabled()
+        if (hasFineLocation(context)) permissionDenied = false
+        onPauseOrDispose { }
+    }
+
+    KeepScreenOn(ui.reading.state == TripState.RUNNING || ui.reading.state == TripState.PAUSED)
+
+    MeterScreen(
+        state = ui,
+        permissionDenied = permissionDenied,
+        modifier = modifier,
+        onStart = {
+            if (hasFineLocation(context)) {
+                viewModel.start()
+            } else {
+                permissionLauncher.launch(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                )
+            }
+        },
+        onPause = viewModel::pause,
+        onResume = viewModel::resume,
+        onStop = viewModel::stop,
+        onNewTrip = viewModel::newTrip,
+        onOpenAppSettings = {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            )
+        },
+        onOpenLocationSettings = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+    )
+}
+
+/** The meter screen itself, with no Android dependencies, so it can be previewed and tested. */
+@Composable
+fun MeterScreen(
+    state: MeterUiState,
+    permissionDenied: Boolean,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onNewTrip: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reading = state.reading
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = "Taxi Meter", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = statusText(reading),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.testTag("status"),
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        Text(
+            text = (reading.fare?.total ?: Money.ZERO).toString(),
+            style = MaterialTheme.typography.displayLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("fare"),
+        )
+        reading.fare?.let { Text(rateText(it), style = MaterialTheme.typography.bodyMedium) }
+
+        Spacer(Modifier.height(24.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Figure(label = "Distance", value = formatKm(reading.distanceKm), tag = "distance")
+            Figure(label = "Time", value = formatElapsed(reading.elapsedMillis), tag = "time")
+        }
+
+        Spacer(Modifier.height(16.dp))
+        when {
+            permissionDenied -> Notice(
+                text = "Taxi Meter needs precise location to measure the distance driven.",
+                action = "Open settings",
+                onAction = onOpenAppSettings,
+            )
+            reading.state == TripState.RUNNING && !state.gpsEnabled -> Notice(
+                text = "Location is off, so distance is not being measured.",
+                action = "Turn on location",
+                onAction = onOpenLocationSettings,
+            )
+            reading.state == TripState.RUNNING -> Text(
+                text = reading.gpsAccuracyMetres?.let { "GPS ±${it.toInt()} m" } ?: "Waiting for GPS signal…",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("gps"),
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+        Controls(reading.state, onStart, onPause, onResume, onStop, onNewTrip)
+    }
+}
+
+@Composable
+private fun Controls(
+    state: TripState,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onNewTrip: () -> Unit,
+) {
+    val big = Modifier.fillMaxWidth().height(64.dp)
+    when (state) {
+        TripState.READY -> Button(onClick = onStart, modifier = big) { Text("Start", style = MaterialTheme.typography.titleLarge) }
+        TripState.RUNNING, TripState.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (state == TripState.RUNNING) {
+                OutlinedButton(onClick = onPause, modifier = big.weight(1f)) { Text("Pause", style = MaterialTheme.typography.titleLarge) }
+            } else {
+                OutlinedButton(onClick = onResume, modifier = big.weight(1f)) { Text("Resume", style = MaterialTheme.typography.titleLarge) }
+            }
+            Button(
+                onClick = onStop,
+                modifier = big.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text("Stop", style = MaterialTheme.typography.titleLarge) }
+        }
+        // KAN-8 replaces this with the trip summary, built from MeterUiState.completedTrip.
+        TripState.STOPPED -> Button(onClick = onNewTrip, modifier = big) { Text("New trip", style = MaterialTheme.typography.titleLarge) }
+    }
+}
+
+@Composable
+private fun Figure(label: String, value: String, tag: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Text(value, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun Notice(text: String, action: String, onAction: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onAction) { Text(action) }
+    }
+}
+
+/** Keeps the display on while [keepOn], so the meter stays visible and GPS keeps updating. */
+@Composable
+private fun KeepScreenOn(keepOn: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+private fun statusText(reading: MeterReading) = when (reading.state) {
+    TripState.READY -> "Ready"
+    TripState.RUNNING -> "Hired"
+    TripState.PAUSED -> "Paused"
+    TripState.STOPPED -> "Trip ended"
+}
+
+private fun rateText(fare: Fare): String {
+    val rate = "${fare.distanceRateId.replaceFirstChar { it.uppercase() }} rate"
+    return (listOf(rate) + fare.extraCharges.map { it.name }).joinToString(" · ")
+}
+
+private fun hasFineLocation(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+@Preview(showBackground = true, heightDp = 640)
+@Composable
+private fun RunningMeterPreview() {
+    TaxiMeterTheme {
+        MeterScreen(
+            state = MeterUiState(
+                MeterReading(
+                    state = TripState.RUNNING,
+                    fare = Fare(
+                        hiringCharge = Money(517),
+                        extraCharges = listOf(Charge("Peak time hiring charge", Money(265))),
+                        distanceCharge = Money(1_044),
+                        waitingCharge = Money(226),
+                        distanceRateId = "night",
+                    ),
+                    distanceKm = 4.0,
+                    elapsedMillis = 725_000,
+                    gpsAccuracyMetres = 4.0,
+                ),
+            ),
+            permissionDenied = false,
+            onStart = {}, onPause = {}, onResume = {}, onStop = {}, onNewTrip = {},
+            onOpenAppSettings = {}, onOpenLocationSettings = {},
+        )
+    }
+}

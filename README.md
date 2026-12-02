@@ -42,3 +42,21 @@ val fare = meter.fare() // hiringCharge, extraCharges, distanceCharge, waitingCh
 Movement at or above the tariff's speed threshold (26 km/h in NSW) is charged by distance, and
 slower movement by waiting time. The distance rate and peak charge are fixed by the trip's start
 time. Part cents are dropped, so the fare never goes above the regulated maximum.
+
+## Meter screen
+
+The app opens on the meter screen (`app/.../meter/MeterScreen.kt`). **Start** asks for precise
+location the first time, then starts a trip; **Pause** stops charging until **Resume**; **Stop**
+ends the trip. The screen shows the running fare, distance and metered time, and stays on while a
+trip is in progress.
+
+GPS fixes from `GpsLocationSource` (about one a second) go to `TripMeter` in `fare-engine`, which
+filters out inaccurate fixes, impossible jumps and drift while standing still, then feeds the
+movement to `FareMeter`. Time with no position, such as before the first fix, is charged as
+waiting time. On Stop, `TripMeter` returns a `CompletedTrip` for the trip summary (KAN-8).
+
+To try it on an emulator, start a trip, then play a route from the emulator's
+**Extended controls > Location** panel.
+
+Not yet handled: running with the screen off or the app in the background (needs a foreground
+service), public holiday dates, and choosing a fare area other than NSW Urban.
