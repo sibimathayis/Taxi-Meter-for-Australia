@@ -1,0 +1,207 @@
+package au.taximeter.app.meter
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import au.taximeter.app.ui.theme.TaxiMeterTheme
+import au.taximeter.fare.Charge
+import au.taximeter.fare.Fare
+import au.taximeter.fare.Money
+import au.taximeter.fare.summary.Extra
+import au.taximeter.fare.summary.ExtraKind
+import au.taximeter.fare.summary.SummaryLine
+import au.taximeter.fare.summary.TripSummary
+import au.taximeter.fare.summary.parseDollars
+import au.taximeter.fare.trip.CompletedTrip
+import java.time.Instant
+
+/**
+ * Shown when the driver presses Stop: the fare breakdown, extras the driver adds by hand (tolls,
+ * booking fees) and the total to collect.
+ */
+@Composable
+fun TripSummaryScreen(
+    summary: TripSummary,
+    onAddExtra: (kind: ExtraKind, amount: Money, note: String) -> Unit,
+    onRemoveExtra: (index: Int) -> Unit,
+    onNewTrip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val trip = summary.trip
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+    ) {
+        Text("Trip summary", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("status"))
+        Text(
+            "${formatKm(trip.distanceKm)} · ${formatElapsed(trip.meteredMillis)} · ${summary.tariff}",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        Spacer(Modifier.height(16.dp))
+        summary.meteredLines.forEach { LineRow(it) }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        AmountRow("Metered fare", summary.meteredFare, bold = true, tag = "metered")
+
+        Spacer(Modifier.height(16.dp))
+        Text("Extras", style = MaterialTheme.typography.titleMedium)
+        if (summary.extras.isEmpty()) {
+            Text("None added", style = MaterialTheme.typography.bodyMedium)
+        }
+        summary.extraLines.forEachIndexed { index, line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(line.label, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onRemoveExtra(index) }) { Text("Remove") }
+                Text(line.amount.toString(), modifier = Modifier.testTag("extra$index"))
+            }
+        }
+        AddExtra(onAddExtra)
+
+        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Total", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text(
+                summary.total.toString(),
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("total"),
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onNewTrip, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+            Text("New trip", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+/** Kind chips, an amount and an optional note, with an Add button. */
+@Composable
+private fun AddExtra(onAddExtra: (ExtraKind, Money, String) -> Unit) {
+    var kind by rememberSaveable { mutableStateOf(ExtraKind.TOLL) }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun add() {
+        val amount = parseDollars(amountText)
+        error = when {
+            amount == null -> "Enter an amount in dollars, for example 7.50"
+            amount <= Money.ZERO -> "Enter an amount above \$0.00"
+            amount > Extra.MAX_EXTRA -> "An extra can't be more than ${Extra.MAX_EXTRA}"
+            else -> null
+        }
+        if (error == null && amount != null) {
+            onAddExtra(kind, amount, note)
+            amountText = ""
+            note = ""
+        }
+    }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ExtraKind.entries.forEach {
+            FilterChip(selected = kind == it, onClick = { kind = it }, label = { Text(it.label) })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = it; error = null },
+            label = { Text("Amount \$") },
+            singleLine = true,
+            isError = error != null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            modifier = Modifier.weight(1f).testTag("extraAmount"),
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text(if (kind == ExtraKind.OTHER) "What for" else "Note (optional)") },
+            singleLine = true,
+            modifier = Modifier.weight(1.4f),
+        )
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    OutlinedButton(onClick = { add() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text("Add extra")
+    }
+}
+
+@Composable
+private fun LineRow(line: SummaryLine) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(line.label)
+            line.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        Text(line.amount.toString())
+    }
+}
+
+@Composable
+private fun AmountRow(label: String, amount: Money, bold: Boolean, tag: String) {
+    val weight = if (bold) FontWeight.Bold else null
+    Row {
+        Text(label, fontWeight = weight, modifier = Modifier.weight(1f))
+        Text(amount.toString(), fontWeight = weight, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun TripSummaryPreview() {
+    val trip = CompletedTrip(
+        startedAt = Instant.parse("2026-12-04T12:00:00Z"),
+        endedAt = Instant.parse("2026-12-04T12:14:00Z"),
+        areaName = "Urban",
+        fare = Fare(
+            hiringCharge = Money(517),
+            extraCharges = listOf(Charge("Peak time hiring charge", Money(265))),
+            distanceCharge = Money(1_240),
+            waitingCharge = Money(226),
+            distanceRateId = "night",
+        ),
+        distanceKm = 4.1,
+        chargedDistanceKm = 4.0,
+        waitingSeconds = 120.0,
+        meteredMillis = 840_000,
+    )
+    TaxiMeterTheme {
+        TripSummaryScreen(
+            summary = TripSummary(trip).withExtra(Extra(ExtraKind.TOLL, Money(1_007), "Harbour Tunnel")),
+            onAddExtra = { _, _, _ -> },
+            onRemoveExtra = {},
+            onNewTrip = {},
+        )
+    }
+}

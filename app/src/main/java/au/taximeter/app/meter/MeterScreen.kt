@@ -75,30 +75,41 @@ fun MeterRoute(modifier: Modifier = Modifier, viewModel: MeterViewModel = viewMo
 
     KeepScreenOn(ui.reading.state == TripState.RUNNING || ui.reading.state == TripState.PAUSED)
 
-    MeterScreen(
-        state = ui,
-        permissionDenied = permissionDenied,
-        modifier = modifier,
-        onStart = {
-            if (hasFineLocation(context)) {
-                viewModel.start()
-            } else {
-                permissionLauncher.launch(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+    val summary = ui.summary
+    if (summary != null) {
+        TripSummaryScreen(
+            summary = summary,
+            onAddExtra = viewModel::addExtra,
+            onRemoveExtra = viewModel::removeExtra,
+            onNewTrip = viewModel::newTrip,
+            modifier = modifier,
+        )
+    } else {
+        MeterScreen(
+            state = ui,
+            permissionDenied = permissionDenied,
+            modifier = modifier,
+            onStart = {
+                if (hasFineLocation(context)) {
+                    viewModel.start()
+                } else {
+                    permissionLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    )
+                }
+            },
+            onPause = viewModel::pause,
+            onResume = viewModel::resume,
+            onStop = viewModel::stop,
+            onNewTrip = viewModel::newTrip,
+            onOpenAppSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                 )
-            }
-        },
-        onPause = viewModel::pause,
-        onResume = viewModel::resume,
-        onStop = viewModel::stop,
-        onNewTrip = viewModel::newTrip,
-        onOpenAppSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-            )
-        },
-        onOpenLocationSettings = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-    )
+            },
+            onOpenLocationSettings = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+        )
+    }
 }
 
 /** The meter screen itself, with no Android dependencies, so it can be previewed and tested. */
@@ -191,7 +202,7 @@ private fun Controls(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             ) { Text("Stop", style = MaterialTheme.typography.titleLarge) }
         }
-        // KAN-8 replaces this with the trip summary, built from MeterUiState.completedTrip.
+        // Normally the trip summary is showing instead of the meter once the trip has stopped.
         TripState.STOPPED -> Button(onClick = onNewTrip, modifier = big) { Text("New trip", style = MaterialTheme.typography.titleLarge) }
     }
 }

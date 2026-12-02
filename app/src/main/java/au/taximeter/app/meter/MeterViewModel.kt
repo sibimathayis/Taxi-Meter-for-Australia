@@ -5,8 +5,11 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import au.taximeter.app.location.GpsLocationSource
+import au.taximeter.fare.Money
+import au.taximeter.fare.summary.Extra
+import au.taximeter.fare.summary.ExtraKind
+import au.taximeter.fare.summary.TripSummary
 import au.taximeter.fare.tariff.TariffLoader
-import au.taximeter.fare.trip.CompletedTrip
 import au.taximeter.fare.trip.LocationFix
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripMeter
@@ -23,8 +26,8 @@ import java.time.Instant
 data class MeterUiState(
     val reading: MeterReading,
     val gpsEnabled: Boolean = true,
-    /** Set when the driver presses Stop; the trip summary (KAN-8) takes it from here. */
-    val completedTrip: CompletedTrip? = null,
+    /** Set when the driver presses Stop: the fare breakdown and any extras added by hand. */
+    val summary: TripSummary? = null,
 )
 
 /**
@@ -60,7 +63,19 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     fun stop() {
         val completed = trip.stop(Instant.now(), now())
         stopGpsAndTicker()
-        _ui.value = _ui.value.copy(reading = trip.reading(now()), completedTrip = completed)
+        _ui.value = _ui.value.copy(reading = trip.reading(now()), summary = TripSummary(completed))
+    }
+
+    /** Adds an extra, such as a toll, to the finished trip. */
+    fun addExtra(kind: ExtraKind, amount: Money, note: String = "") {
+        val summary = _ui.value.summary ?: return
+        _ui.value = _ui.value.copy(summary = summary.withExtra(Extra(kind, amount, note)))
+    }
+
+    /** Removes the extra at [index] from the finished trip. */
+    fun removeExtra(index: Int) {
+        val summary = _ui.value.summary ?: return
+        _ui.value = _ui.value.copy(summary = summary.withoutExtra(index))
     }
 
     /** Clears the finished trip and gets the meter ready for the next hiring. */

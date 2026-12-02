@@ -1,0 +1,85 @@
+package au.taximeter.fare.summary
+
+import au.taximeter.fare.Money
+import au.taximeter.fare.trip.CompletedTrip
+import java.math.BigDecimal
+
+/** Kinds of extra the driver can add by hand at the end of a trip. */
+enum class ExtraKind(val label: String) {
+    TOLL("Toll"),
+    BOOKING_FEE("Booking fee"),
+    OTHER("Other"),
+}
+
+/** An extra the driver added to the fare, such as a toll. Not metered, so not part of [CompletedTrip.fare]. */
+data class Extra(val kind: ExtraKind, val amount: Money, val note: String = "") {
+    init {
+        require(amount > Money.ZERO) { "An extra must be more than \$0.00" }
+        require(amount <= MAX_EXTRA) { "An extra can't be more than $MAX_EXTRA" }
+    }
+
+    /** What the summary shows, for example "Toll" or "Toll (Harbour Bridge)". */
+    val label: String get() = if (note.isBlank()) kind.label else "${kind.label} (${note.trim()})"
+
+    companion object {
+        /** Upper limit on one extra, to catch typing mistakes like 5000 for 50.00. */
+        val MAX_EXTRA = Money(99_999)
+    }
+}
+
+/** One line of the fare breakdown, with an optional detail such as "3.20 km". */
+data class SummaryLine(val label: String, val amount: Money, val detail: String? = null)
+
+/**
+ * The fare breakdown shown when a trip ends: the metered fare from the meter, plus extras the
+ * driver adds by hand. Immutable: adding or removing an extra returns a new summary.
+ */
+data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyList()) {
+
+    /** The tariff the trip was charged at, for example "Urban, night rate". */
+    val tariff: String = "${trip.areaName}, ${trip.fare.distanceRateId} rate"
+
+    /** Lines that make up the metered fare: flagfall, start-time charges, distance and waiting. */
+    val meteredLines: List<SummaryLine> = buildList {
+        add(SummaryLine("Flagfall", trip.fare.hiringCharge))
+        trip.fare.extraCharges.forEach { add(SummaryLine(it.name, it.amount)) }
+        add(SummaryLine("Distance", trip.fare.distanceCharge, formatKm(trip.chargedDistanceKm)))
+        add(SummaryLine("Waiting time", trip.fare.waitingCharge, formatMinutes(trip.waitingSeconds)))
+    }
+
+    val meteredFare: Money = trip.fare.total
+
+    val extraLines: List<SummaryLine> = extras.map { SummaryLine(it.label, it.amount) }
+
+    val extrasTotal: Money = extras.fold(Money.ZERO) { sum, e -> sum + e.amount }
+
+    /** What the passenger pays. */
+    val total: Money = meteredFare + extrasTotal
+
+    fun withExtra(extra: Extra): TripSummary = copy(extras = extras + extra)
+
+    fun withoutExtra(index: Int): TripSummary = copy(extras = extras.filterIndexed { i, _ -> i != index })
+
+    companion object {
+        private fun formatKm(km: Double) = String.format(java.util.Locale.ROOT, "%.2f km", km)
+
+        private fun formatMinutes(seconds: Double): String {
+            val s = seconds.toLong().coerceAtLeast(0)
+            return String.format(java.util.Locale.ROOT, "%d:%02d min", s / 60, s % 60)
+        }
+    }
+}
+
+/**
+ * Reads an amount the driver typed, such as `12`, `12.5`, `$12.50` or `1,200.00`.
+ * Returns null if it is not a dollar amount with at most two decimal places.
+ */
+fun parseDollars(text: String): Money? {
+    val cleaned = text.trim().removePrefix("$").replace(",", "").trim()
+    if (!Regex("""\d+(\.\d{0,2})?|\.\d{1,2}""").matches(cleaned)) return null
+    return try {
+        Money(BigDecimal(cleaned).movePointRight(2).longValueExact())
+    } catch (e: ArithmeticException) {
+        null
+    }
+}
