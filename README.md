@@ -53,10 +53,21 @@ trip is in progress.
 GPS fixes from `GpsLocationSource` (about one a second) go to `TripMeter` in `fare-engine`, which
 filters out inaccurate fixes, impossible jumps and drift while standing still, then feeds the
 movement to `FareMeter`. Time with no position, such as before the first fix, is charged as
-waiting time. On Stop, `TripMeter` returns a `CompletedTrip` for the trip summary (KAN-8).
+waiting time. On Stop, `TripMeter` returns a `CompletedTrip` for the trip summary.
 
 To try it on an emulator, start a trip, then play a route from the emulator's
 **Extended controls > Location** panel.
 
 Not yet handled: running with the screen off or the app in the background (needs a foreground
 service), public holiday dates, and choosing a fare area other than NSW Urban.
+
+## Trip summary
+
+Stop opens the trip summary (`app/.../meter/TripSummaryScreen.kt`): flagfall, any start-time
+charge such as the NSW peak time hiring charge, distance and waiting time, the tariff used, and the
+metered fare. The driver can add extras by hand (toll, booking fee, or other with a note) and
+remove them again; the total updates as they do. **New trip** clears it and gets the meter ready.
+
+The sums live in `fare-engine` (`au.taximeter.fare.summary.TripSummary`), so they are unit tested
+on the JVM. Amounts are whole cents throughout. The summary is not saved: it is gone after New
+trip or if the app is closed.
