@@ -56,6 +56,8 @@ fun TripSummaryScreen(
     onRemoveExtra: (index: Int) -> Unit,
     onNewTrip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A line about the automatic toll lookup, such as "Checking tolls…", or null to show nothing. */
+    tollNote: String? = null,
 ) {
     val trip = summary.trip
     Column(
@@ -84,6 +86,9 @@ fun TripSummaryScreen(
 
         Spacer(Modifier.height(16.dp))
         Text("Extras", style = MaterialTheme.typography.titleMedium)
+        tollNote?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("tollNote"))
+        }
         if (summary.extras.isEmpty()) {
             Text("None added", style = MaterialTheme.typography.bodyMedium)
         }
@@ -165,6 +170,15 @@ private fun AddExtra(onAddExtra: (ExtraKind, Money, String) -> Unit) {
     OutlinedButton(onClick = { add() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Text("Add extra")
     }
+}
+
+/** The line shown on the summary for the automatic toll lookup. */
+fun TollStatus.message(): String? = when (this) {
+    TollStatus.Off -> null
+    TollStatus.Checking -> "Checking tolls for this trip…"
+    is TollStatus.Added -> "Toll added automatically from the route (TfNSW estimate). Remove it if it's wrong."
+    TollStatus.NoTolls -> "No toll roads found on this trip."
+    is TollStatus.Failed -> "Couldn't work out tolls: $reason. Add any toll by hand."
 }
 
 @Composable

@@ -155,4 +155,20 @@ class TripMeterTest {
         val central = LocationFix(-33.8832, 151.2063, 5.0, 0)
         assertEquals(1113.0, TripMeter.distanceMetres(townHall, central), 5.0)
     }
+
+    @Test
+    fun routeKeepsOnlyFixesUsedWhileRunning() {
+        val m = meter()
+        m.start(dayStart, 0)
+        m.onLocation(fix(0.0, 1_000))
+        m.onLocation(fix(50.0, 11_000, accuracy = 100.0)) // too inaccurate: skipped
+        m.onLocation(fix(100.0, 21_000))
+        m.pause(22_000)
+        m.onLocation(fix(500.0, 30_000)) // paused: not part of the route
+        m.resume(40_000)
+        m.onLocation(fix(600.0, 41_000))
+        val trip = m.stop(dayStart.plusSeconds(60), 50_000)
+        assertEquals(3, trip.route.size)
+        assertEquals(fix(100.0, 0).latitude, trip.route[1].latitude, 1e-9)
+    }
 }

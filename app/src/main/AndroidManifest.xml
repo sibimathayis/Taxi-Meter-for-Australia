@@ -4,6 +4,8 @@
     <!-- The meter measures distance with GPS (KAN-7). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Automatic tolls look up the driven route with the Transport for NSW Toll Calculator. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.location.gps" android:required="true" />
 
     <application
