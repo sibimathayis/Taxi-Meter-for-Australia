@@ -79,6 +79,7 @@ fun MeterRoute(modifier: Modifier = Modifier, viewModel: MeterViewModel = viewMo
     if (summary != null) {
         TripSummaryScreen(
             summary = summary,
+            tollNote = ui.tollStatus.message(),
             onAddExtra = viewModel::addExtra,
             onRemoveExtra = viewModel::removeExtra,
             onNewTrip = viewModel::newTrip,

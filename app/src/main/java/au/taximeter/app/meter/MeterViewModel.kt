@@ -4,15 +4,21 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import au.taximeter.app.BuildConfig
 import au.taximeter.app.location.GpsLocationSource
 import au.taximeter.fare.Money
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
 import au.taximeter.fare.tariff.TariffLoader
+import au.taximeter.fare.toll.TfnswTollCalculator
+import au.taximeter.fare.toll.TollCalculator
+import au.taximeter.fare.toll.TollLookup
+import au.taximeter.fare.trip.CompletedTrip
 import au.taximeter.fare.trip.LocationFix
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripMeter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 
 /** Everything the meter screen shows. */
@@ -28,7 +35,19 @@ data class MeterUiState(
     val gpsEnabled: Boolean = true,
     /** Set when the driver presses Stop: the fare breakdown and any extras added by hand. */
     val summary: TripSummary? = null,
+    /** What the automatic toll lookup is doing for the finished trip, shown on the summary. */
+    val tollStatus: TollStatus = TollStatus.Off,
 )
+
+/** Progress of the automatic toll lookup for a finished trip. */
+sealed interface TollStatus {
+    /** No API key, so tolls are added by hand. */
+    data object Off : TollStatus
+    data object Checking : TollStatus
+    data class Added(val roads: List<String>) : TollStatus
+    data object NoTolls : TollStatus
+    data class Failed(val reason: String) : TollStatus
+}
 
 /**
  * Owns the current trip. Lives across screen rotation, and keeps GPS running while the trip is
@@ -39,6 +58,9 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private val gps = GpsLocationSource(application)
     private var trip = newTripMeter()
     private var ticker: Job? = null
+    private var tollJob: Job? = null
+    private val tolls: TollCalculator? =
+        BuildConfig.TFNSW_API_KEY.takeIf { it.isNotBlank() }?.let { TfnswTollCalculator(it) }
 
     private val _ui = MutableStateFlow(MeterUiState(trip.reading(now()), gps.isGpsEnabled()))
     val ui: StateFlow<MeterUiState> = _ui.asStateFlow()
@@ -64,6 +86,31 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         val completed = trip.stop(Instant.now(), now())
         stopGpsAndTicker()
         _ui.value = _ui.value.copy(reading = trip.reading(now()), summary = TripSummary(completed))
+        lookUpTolls(completed)
+    }
+
+    /**
+     * Looks up tolls for the driven route and adds them as a toll extra. The driver can remove it
+     * and type a different amount, since TfNSW gives the price as an estimate.
+     */
+    private fun lookUpTolls(completed: CompletedTrip) {
+        val tolls = tolls ?: return
+        _ui.value = _ui.value.copy(tollStatus = TollStatus.Checking)
+        tollJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { tolls.lookup(completed.route, completed.startedAt) }
+            val summary = _ui.value.summary
+            if (summary?.trip !== completed) return@launch // driver already started a new trip
+            _ui.value = when (result) {
+                is TollLookup.Found -> _ui.value.copy(
+                    summary = summary.withExtra(
+                        Extra(ExtraKind.TOLL, result.amount.coerceAtMost(Extra.MAX_EXTRA), result.roads.joinToString(", ")),
+                    ),
+                    tollStatus = TollStatus.Added(result.roads),
+                )
+                TollLookup.NoTolls -> _ui.value.copy(tollStatus = TollStatus.NoTolls)
+                is TollLookup.Failed -> _ui.value.copy(tollStatus = TollStatus.Failed(result.reason))
+            }
+        }
     }
 
     /** Adds an extra, such as a toll, to the finished trip. */
@@ -80,6 +127,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Clears the finished trip and gets the meter ready for the next hiring. */
     fun newTrip() {
+        tollJob?.cancel()
         trip = newTripMeter()
         _ui.value = MeterUiState(trip.reading(now()), gps.isGpsEnabled())
     }

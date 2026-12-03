@@ -4,6 +4,7 @@ import au.taximeter.fare.Fare
 import au.taximeter.fare.FareMeter
 import au.taximeter.fare.tariff.PublicHolidayCalendar
 import au.taximeter.fare.tariff.StateTariff
+import au.taximeter.fare.toll.RoutePoint
 import java.time.Instant
 import kotlin.math.asin
 import kotlin.math.cos
@@ -49,6 +50,8 @@ data class CompletedTrip(
     val waitingSeconds: Double,
     /** Time the meter was running, not counting pauses. */
     val meteredMillis: Long,
+    /** GPS positions used while the meter was running, in order. Used to look up tolls. */
+    val route: List<RoutePoint> = emptyList(),
 )
 
 /**
@@ -87,6 +90,7 @@ class TripMeter(
     private var meteredMillis = 0L
     private var runningSince = 0L
     private var lastAccuracy: Double? = null
+    private val route = mutableListOf<RoutePoint>()
 
     // The point up to which time has been charged, and where the vehicle was then (if known).
     private var anchorMillis = 0L
@@ -129,6 +133,7 @@ class TripMeter(
             chargedDistanceKm = meter.chargedDistanceKm,
             waitingSeconds = meter.waitingTimeSeconds,
             meteredMillis = meteredMillis,
+            route = route.toList(),
         )
     }
 
@@ -149,6 +154,7 @@ class TripMeter(
             }
             anchorFix = fix
             lastAccuracy = fix.accuracyMetres
+            route.add(RoutePoint(fix.latitude, fix.longitude))
             return true
         }
         if (fix.elapsedMillis <= anchorMillis) return false // stale or duplicate fix
@@ -159,6 +165,7 @@ class TripMeter(
         anchorMillis = fix.elapsedMillis
         anchorFix = fix
         lastAccuracy = fix.accuracyMetres
+        route.add(RoutePoint(fix.latitude, fix.longitude))
         return true
     }
 

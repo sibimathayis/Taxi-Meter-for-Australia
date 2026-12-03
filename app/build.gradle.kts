@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,6 +18,11 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Free Transport for NSW Open Data API key for automatic tolls. Set tfnswApiKey in
+        // local.properties (not committed) or as the TFNSW_API_KEY environment variable. Without
+        // it the app still builds, and tolls are added by hand.
+        buildConfigField("String", "TFNSW_API_KEY", "\"${tfnswApiKey()}\"")
     }
 
     buildTypes {
@@ -33,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -64,4 +72,11 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+fun tfnswApiKey(): String {
+    val local = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { local.load(it) }
+    val key = local.getProperty("tfnswApiKey") ?: System.getenv("TFNSW_API_KEY") ?: ""
+    return key.replace("\\", "").replace("\"", "")
 }
