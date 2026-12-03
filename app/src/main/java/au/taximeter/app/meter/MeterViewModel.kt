@@ -9,7 +9,7 @@ import au.taximeter.fare.Money
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
-import au.taximeter.fare.tariff.TariffLoader
+import au.taximeter.app.rates.TariffRepository
 import au.taximeter.fare.trip.LocationFix
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripMeter
@@ -35,7 +35,7 @@ data class MeterUiState(
  * running. Everything here runs on the main thread, including GPS callbacks.
  */
 class MeterViewModel(application: Application) : AndroidViewModel(application) {
-    private val tariff = TariffLoader.forState(STATE)
+    private val tariffs = TariffRepository(application, STATE)
     private val gps = GpsLocationSource(application)
     private var trip = newTripMeter()
     private var ticker: Job? = null
@@ -45,6 +45,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Starts the meter. The screen must have location permission before calling this. */
     fun start() {
+        // Pick up any fare changes made in Fare settings since this trip meter was made.
+        trip = newTripMeter()
         trip.start(Instant.now(), now())
         startGpsAndTicker()
     }
@@ -116,7 +118,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         _ui.value = _ui.value.copy(reading = trip.reading(now()))
     }
 
-    private fun newTripMeter() = TripMeter(tariff, AREA)
+    // Rates are read fresh for each trip, so changes in Fare settings apply from the next trip.
+    private fun newTripMeter() = TripMeter(tariffs.current(), AREA)
 
     override fun onCleared() {
         gps.stop()

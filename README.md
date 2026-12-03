@@ -71,3 +71,23 @@ remove them again; the total updates as they do. **New trip** clears it and gets
 The sums live in `fare-engine` (`au.taximeter.fare.summary.TripSummary`), so they are unit tested
 on the JVM. Amounts are whole cents throughout. The summary is not saved: it is gone after New
 trip or if the app is closed.
+
+## Changing fares
+
+Fares change from time to time, and they can be updated on the phone without a new build. On the
+meter screen, between trips, tap **Fare settings**. It lists every amount in the rates file
+(flagfall, per km rates, waiting time, peak charge and fees such as the NSW levy), grouped by fare
+area. Edit an amount and tap **Save rates**; the new rates apply from the next trip.
+
+- **Export** saves the rates in use as a JSON file, and **Import** loads one, so an updated file
+  can be edited on a computer and shared to every phone.
+- **Reset** goes back to the rates built into the app.
+- Amounts and imported files are checked before saving (a dollar figure up to $100 with at most
+  three decimal places, and a valid rates file for the right state); if anything is wrong nothing
+  changes and the screen says why.
+
+Edited rates are saved in the app's private storage (`files/tariffs/nsw.json`) by
+`app/.../rates/TariffRepository.kt`. Amounts are found by `TariffEditor` in `fare-engine`, which
+treats any `hiringCharge`, `waitingPerMinute`, `perKm` or `amount` value as editable, so a new fee
+added to the JSON shows up in Fare settings with no code change. To change the built-in rates
+for everyone, edit `fare-engine/src/main/resources/tariffs/nsw.json`.
