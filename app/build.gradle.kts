@@ -23,6 +23,9 @@ android {
         // local.properties (not committed) or as the TFNSW_API_KEY environment variable. Without
         // it the app still builds, and tolls are added by hand.
         buildConfigField("String", "TFNSW_API_KEY", "\"${tfnswApiKey()}\"")
+
+        // Short commit shown next to the version on the meter screen. Empty outside a git checkout.
+        buildConfigField("String", "GIT_COMMIT", "\"${gitCommit()}\"")
     }
 
     buildTypes {
@@ -79,4 +82,13 @@ fun tfnswApiKey(): String {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { local.load(it) }
     val key = local.getProperty("tfnswApiKey") ?: System.getenv("TFNSW_API_KEY") ?: ""
     return key.replace("\\", "").replace("\"", "")
+}
+
+fun gitCommit(): String = try {
+    providers.exec {
+        commandLine("git", "rev-parse", "--short=7", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().filter { it.isLetterOrDigit() }
+} catch (e: Exception) {
+    ""
 }
