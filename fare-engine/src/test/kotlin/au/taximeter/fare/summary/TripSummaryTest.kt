@@ -12,7 +12,8 @@ import org.junit.Test
 import java.time.Instant
 
 // NSW urban rates from tariffs/nsw.json: $5.17 flagfall, $2.61/km (first 12 km) by day,
-// $3.10/km by night, $1.13/min waiting, $2.65 peak charge on Friday and Saturday nights.
+// $3.10/km by night, $1.13/min waiting, $2.65 peak charge on Friday and Saturday nights,
+// and the $1.32 NSW Government levy on every trip.
 class TripSummaryTest {
     private val nsw = TariffLoader.forState("NSW")
 
@@ -48,7 +49,8 @@ class TripSummaryTest {
         assertEquals(Money(226), summary.meteredLines[2].amount) // 2 min at $1.13
         assertEquals("2:00 min", summary.meteredLines[2].detail)
         assertEquals(Money(3_353), summary.meteredFare)
-        assertEquals(summary.meteredFare, summary.total)
+        assertEquals(listOf(SummaryLine("NSW Government levy", Money(132))), summary.levyLines)
+        assertEquals(Money(3_353 + 132), summary.total)
         assertEquals("Urban, day rate", summary.tariff)
     }
 
@@ -62,7 +64,7 @@ class TripSummaryTest {
         )
         assertEquals(Money(265), summary.meteredLines[1].amount)
         assertEquals(Money(1_240), summary.meteredLines[2].amount) // 4 km at $3.10
-        assertEquals(Money(517 + 265 + 1_240), summary.total)
+        assertEquals(Money(517 + 265 + 1_240 + 132), summary.total)
         assertEquals("Urban, night rate", summary.tariff)
     }
 
@@ -74,7 +76,7 @@ class TripSummaryTest {
 
         assertEquals(listOf("Toll (Harbour Tunnel)", "Booking fee"), summary.extraLines.map { it.label })
         assertEquals(Money(1_257), summary.extrasTotal)
-        assertEquals(Money(3_353 + 1_257), summary.total)
+        assertEquals(Money(3_353 + 132 + 1_257), summary.total)
     }
 
     @Test
@@ -85,7 +87,24 @@ class TripSummaryTest {
             .withoutExtra(0)
 
         assertEquals(listOf("Other (Cleaning)"), summary.extraLines.map { it.label })
-        assertEquals(Money(3_353 + 300), summary.total)
+        assertEquals(Money(3_353 + 132 + 300), summary.total)
+    }
+
+    @Test
+    fun levyIsChargedOnCountryTripsToo() {
+        val m = TripMeter(nsw, "country")
+        m.start(tuesdayMorning, 0)
+        val summary = TripSummary(m.stop(tuesdayMorning, 0))
+        assertEquals(listOf("NSW Government levy"), summary.levyLines.map { it.label })
+        assertEquals(Money(529 + 132), summary.total)
+    }
+
+    @Test
+    fun stateWithoutLevyHasNoLevyLines() {
+        val trip = trip(tuesdayMorning, km = 1.0, waitingSeconds = 0).copy(levies = emptyList())
+        val summary = TripSummary(trip)
+        assertEquals(emptyList<SummaryLine>(), summary.levyLines)
+        assertEquals(summary.meteredFare, summary.total)
     }
 
     @Test
