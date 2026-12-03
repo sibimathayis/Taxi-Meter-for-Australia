@@ -12,8 +12,12 @@ internal data class TariffFile(
     val timeZone: String,
     val source: String,
     val speedThresholdKmh: Int,
+    val levies: List<LevyFile> = emptyList(),
     val areas: Map<String, AreaFile>,
 )
+
+@Serializable
+internal data class LevyFile(val name: String, val amount: String, val note: String = "")
 
 @Serializable
 internal data class AreaFile(

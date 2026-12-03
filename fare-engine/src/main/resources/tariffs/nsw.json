@@ -3,6 +3,13 @@
   "timeZone": "Australia/Sydney",
   "source": "Transport for NSW, Rank and hail taxi fares and charges (https://transportnsw.info/travel-info/ways-to-get-around/taxi-hire-vehicle/rank-hail-taxi-fares-charges), which cites the Point to Point Transport (Fares) Order 2026 No. 2. Checked 2026-12-02.",
   "speedThresholdKmh": 26,
+  "levies": [
+    {
+      "name": "NSW Government levy",
+      "amount": "1.32",
+      "note": "Passenger Service Levy: $1.20 per trip plus GST, from 1 July 2023 (https://www.pointtopoint.nsw.gov.au/learning-centre/frequently-asked-questions/what-passenger-service-levy)."
+    }
+  ],
   "areas": {
     "urban": {
       "name": "Urban",

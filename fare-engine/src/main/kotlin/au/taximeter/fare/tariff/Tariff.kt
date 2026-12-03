@@ -17,6 +17,8 @@ class StateTariff(
     val source: String,
     /** At or above this speed the meter charges distance; below it, waiting time. */
     val speedThresholdKmh: Int,
+    /** Fixed government levies added to every trip in this state, such as the NSW levy of $1.32. */
+    val levies: List<Levy>,
     /** Fare areas keyed by id, for example `urban` and `country`. */
     val areas: Map<String, AreaTariff>,
 ) {
@@ -64,6 +66,12 @@ class DistanceRate(val id: String, val bands: List<RateBand>) {
     /** The rate per km that applies at [km] into the trip. */
     fun perKmAt(km: BigDecimal): BigDecimal = bands.last { BigDecimal(it.fromKm) <= km }.perKm
 }
+
+/**
+ * A fixed amount the government charges on every trip, for example the NSW Passenger Service
+ * Levy ($1.20 plus GST, so $1.32). Not metered: the trip summary adds it to the total.
+ */
+class Levy(val name: String, val amount: BigDecimal)
 
 class RateBand(val fromKm: Int, val perKm: BigDecimal)
 

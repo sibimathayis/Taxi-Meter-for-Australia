@@ -1,9 +1,11 @@
 package au.taximeter.fare.trip
 
+import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.FareMeter
 import au.taximeter.fare.tariff.PublicHolidayCalendar
 import au.taximeter.fare.tariff.StateTariff
+import au.taximeter.fare.toMoney
 import java.time.Instant
 import kotlin.math.asin
 import kotlin.math.cos
@@ -36,8 +38,8 @@ data class MeterReading(
 )
 
 /**
- * A finished trip, handed to the trip summary (KAN-8). It holds the metered fare only; extras such
- * as tolls and booking fees are added by the summary.
+ * A finished trip, handed to the trip summary (KAN-8). It holds the metered fare and the state's
+ * fixed levies; extras such as tolls and booking fees are added by the summary.
  */
 data class CompletedTrip(
     val startedAt: Instant,
@@ -49,6 +51,8 @@ data class CompletedTrip(
     val waitingSeconds: Double,
     /** Time the meter was running, not counting pauses. */
     val meteredMillis: Long,
+    /** Government levies charged on every trip, such as the NSW levy. Not part of [fare]. */
+    val levies: List<Charge> = emptyList(),
 )
 
 /**
@@ -129,6 +133,7 @@ class TripMeter(
             chargedDistanceKm = meter.chargedDistanceKm,
             waitingSeconds = meter.waitingTimeSeconds,
             meteredMillis = meteredMillis,
+            levies = tariff.levies.map { Charge(it.name, it.amount.toMoney()) },
         )
     }
 

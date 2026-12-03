@@ -31,8 +31,8 @@ data class Extra(val kind: ExtraKind, val amount: Money, val note: String = "") 
 data class SummaryLine(val label: String, val amount: Money, val detail: String? = null)
 
 /**
- * The fare breakdown shown when a trip ends: the metered fare from the meter, plus extras the
- * driver adds by hand. Immutable: adding or removing an extra returns a new summary.
+ * The fare breakdown shown when a trip ends: the metered fare from the meter, the state's
+ * government levies, plus extras the driver adds by hand. Immutable: adding or removing an extra returns a new summary.
  */
 data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyList()) {
 
@@ -49,12 +49,17 @@ data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyL
 
     val meteredFare: Money = trip.fare.total
 
+    /** Government levies on every trip, such as the NSW levy of $1.32. */
+    val levyLines: List<SummaryLine> = trip.levies.map { SummaryLine(it.name, it.amount) }
+
+    val leviesTotal: Money = trip.levies.fold(Money.ZERO) { sum, l -> sum + l.amount }
+
     val extraLines: List<SummaryLine> = extras.map { SummaryLine(it.label, it.amount) }
 
     val extrasTotal: Money = extras.fold(Money.ZERO) { sum, e -> sum + e.amount }
 
     /** What the passenger pays. */
-    val total: Money = meteredFare + extrasTotal
+    val total: Money = meteredFare + leviesTotal + extrasTotal
 
     fun withExtra(extra: Extra): TripSummary = copy(extras = extras + extra)
 

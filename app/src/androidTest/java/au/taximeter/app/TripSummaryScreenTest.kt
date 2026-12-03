@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import au.taximeter.app.meter.TripSummaryScreen
+import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.Money
 import au.taximeter.fare.summary.Extra
@@ -36,6 +37,7 @@ class TripSummaryScreenTest {
         chargedDistanceKm = 10.0,
         waitingSeconds = 120.0,
         meteredMillis = 900_000,
+        levies = listOf(Charge("NSW Government levy", Money(132))),
     )
 
     @Test
@@ -49,13 +51,14 @@ class TripSummaryScreenTest {
                 onNewTrip = {},
             )
         }
-        composeRule.onNodeWithTag("total").assertTextEquals("$33.53")
+        composeRule.onNodeWithTag("levy0").assertTextEquals("$1.32")
+        composeRule.onNodeWithTag("total").assertTextEquals("$34.85")
 
         composeRule.onNodeWithTag("extraAmount").performTextInput("10.07")
         composeRule.onNodeWithText("Add extra").performClick()
-        composeRule.onNodeWithTag("total").assertTextEquals("$43.60")
+        composeRule.onNodeWithTag("total").assertTextEquals("$44.92")
 
         composeRule.onNodeWithText("Remove").performClick()
-        composeRule.onNodeWithTag("total").assertTextEquals("$33.53")
+        composeRule.onNodeWithTag("total").assertTextEquals("$34.85")
     }
 }

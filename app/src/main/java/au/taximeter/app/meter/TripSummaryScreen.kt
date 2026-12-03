@@ -46,7 +46,7 @@ import au.taximeter.fare.trip.CompletedTrip
 import java.time.Instant
 
 /**
- * Shown when the driver presses Stop: the fare breakdown, extras the driver adds by hand (tolls,
+ * Shown when the driver presses Stop: the fare breakdown, government levies, extras the driver adds by hand (tolls,
  * booking fees) and the total to collect.
  */
 @Composable
@@ -71,6 +71,16 @@ fun TripSummaryScreen(
         summary.meteredLines.forEach { LineRow(it) }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         AmountRow("Metered fare", summary.meteredFare, bold = true, tag = "metered")
+
+        if (summary.levyLines.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            summary.levyLines.forEachIndexed { index, line ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(line.label, modifier = Modifier.weight(1f))
+                    Text(line.amount.toString(), modifier = Modifier.testTag("levy$index"))
+                }
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
         Text("Extras", style = MaterialTheme.typography.titleMedium)
@@ -195,6 +205,7 @@ private fun TripSummaryPreview() {
         chargedDistanceKm = 4.0,
         waitingSeconds = 120.0,
         meteredMillis = 840_000,
+        levies = listOf(Charge("NSW Government levy", Money(132))),
     )
     TaxiMeterTheme {
         TripSummaryScreen(

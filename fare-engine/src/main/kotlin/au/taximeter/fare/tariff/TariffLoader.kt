@@ -29,6 +29,7 @@ object TariffLoader {
             timeZone = ZoneId.of(file.timeZone),
             source = file.source,
             speedThresholdKmh = file.speedThresholdKmh.also { require(it > 0) { "speedThresholdKmh must be positive" } },
+            levies = file.levies.map { Levy(it.name, money(it.amount)) },
             areas = file.areas.mapValues { (id, area) -> area.toDomain(id) },
         )
     }
