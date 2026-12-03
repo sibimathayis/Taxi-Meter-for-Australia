@@ -1,11 +1,11 @@
 package au.taximeter.app.meter
 
 import android.app.Application
-import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import au.taximeter.app.BuildConfig
-import au.taximeter.app.location.GpsLocationSource
+import au.taximeter.app.dev.DevTools
+import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 
 /** Everything the meter screen shows. */
 data class MeterUiState(
@@ -56,7 +55,9 @@ sealed interface TollStatus {
  */
 class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private val tariffs = TariffRepository(application, STATE)
-    private val gps = GpsLocationSource(application)
+    /** Real GPS, or in debug builds a test route played back in its place. */
+    val location: LocationSource = DevTools.locationSource(application)
+    private val gps get() = location
     private var trip = newTripMeter()
     private var ticker: Job? = null
     private var tollJob: Job? = null
@@ -70,7 +71,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     fun start() {
         // Pick up any fare changes made in Fare settings since this trip meter was made.
         trip = newTripMeter()
-        trip.start(Instant.now(), now())
+        gps.onTripStarted()
+        trip.start(gps.clock.instant(), now())
         startGpsAndTicker()
     }
 
@@ -86,7 +88,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stop() {
-        val completed = trip.stop(Instant.now(), now())
+        val completed = trip.stop(gps.clock.instant(), now())
         stopGpsAndTicker()
         _ui.value = _ui.value.copy(reading = trip.reading(now()), summary = TripSummary(completed))
         lookUpTolls(completed)
@@ -167,6 +169,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         _ui.value = _ui.value.copy(reading = trip.reading(now()))
     }
 
+    private fun now() = gps.clock.elapsedMillis()
+
     // Rates are read fresh for each trip, so changes in Fare settings apply from the next trip.
     private fun newTripMeter() = TripMeter(tariffs.current(), AREA)
 
@@ -180,7 +184,5 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         const val STATE = "NSW"
         const val AREA = "urban"
         const val TICK_MILLIS = 250L
-
-        fun now() = SystemClock.elapsedRealtime()
     }
 }

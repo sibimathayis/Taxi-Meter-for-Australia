@@ -36,6 +36,11 @@ data class MeterReading(
     val elapsedMillis: Long,
     /** Accuracy of the last usable GPS fix, or null if there has not been one this trip. */
     val gpsAccuracyMetres: Double?,
+    /**
+     * True while running with no usable fix for longer than the meter's gap time, for example in a
+     * tunnel. The distance is filled in when the signal comes back.
+     */
+    val gpsLost: Boolean = false,
 )
 
 /**
@@ -56,6 +61,10 @@ data class CompletedTrip(
     val route: List<RoutePoint> = emptyList(),
     /** Government levies charged on every trip, such as the NSW levy. Not part of [fare]. */
     val levies: List<Charge> = emptyList(),
+    /** Times GPS was lost while moving (tunnels) and the distance was filled in afterwards. */
+    val gpsGaps: Int = 0,
+    /** Distance filled in across those gaps, in kilometres (straight line), part of [distanceKm]. */
+    val gapDistanceKm: Double = 0.0,
 )
 
 /**
@@ -76,6 +85,11 @@ data class CompletedTrip(
  * - movement shorter than [minMoveMetres] is treated as GPS drift while standing still, and charged
  *   as waiting time with no distance.
  *
+ * When no usable fix arrives for [gapMillis] or more, for example in a tunnel, the meter treats it
+ * as lost GPS rather than slow traffic. When positions come back, the straight-line distance from
+ * the last fix before the gap to the first one after it is charged by distance, and only the time
+ * that distance can't account for is charged as waiting (see [FareMeter.recordGap]).
+ *
  * Not thread safe: call it from one thread.
  */
 class TripMeter(
@@ -85,6 +99,7 @@ class TripMeter(
     private val maxAccuracyMetres: Double = 25.0,
     private val maxSpeedKmh: Double = 200.0,
     private val minMoveMetres: Double = 3.0,
+    private val gapMillis: Long = 10_000,
 ) {
     var state: TripState = TripState.READY
         private set
@@ -95,6 +110,8 @@ class TripMeter(
     private var runningSince = 0L
     private var lastAccuracy: Double? = null
     private val route = mutableListOf<RoutePoint>()
+    private var gpsGaps = 0
+    private var gapMetres = 0.0
 
     // The point up to which time has been charged, and where the vehicle was then (if known).
     private var anchorMillis = 0L
@@ -139,6 +156,8 @@ class TripMeter(
             meteredMillis = meteredMillis,
             route = route.toList(),
             levies = tariff.levies.map { Charge(it.name, it.amount.toMoney()) },
+            gpsGaps = gpsGaps,
+            gapDistanceKm = gapMetres / 1000,
         )
     }
 
@@ -166,7 +185,14 @@ class TripMeter(
         val seconds = (fix.elapsedMillis - anchorMillis) / 1000.0
         val metres = distanceMetres(previous, fix)
         if (metres / seconds * 3.6 > maxSpeedKmh) return false
-        meter.record(if (metres < minMoveMetres) 0.0 else metres, seconds)
+        if (fix.elapsedMillis - anchorMillis >= gapMillis && metres >= minMoveMetres) {
+            // GPS was lost (a tunnel): fill in the distance rather than calling it waiting time.
+            meter.recordGap(metres, seconds)
+            gpsGaps++
+            gapMetres += metres
+        } else {
+            meter.record(if (metres < minMoveMetres) 0.0 else metres, seconds)
+        }
         anchorMillis = fix.elapsedMillis
         anchorFix = fix
         lastAccuracy = fix.accuracyMetres
@@ -184,6 +210,7 @@ class TripMeter(
             distanceKm = meter?.distanceKm ?: 0.0,
             elapsedMillis = meteredMillis + running,
             gpsAccuracyMetres = lastAccuracy,
+            gpsLost = state == TripState.RUNNING && anchorFix != null && nowMillis - anchorMillis >= gapMillis,
         )
     }
 

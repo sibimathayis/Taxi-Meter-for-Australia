@@ -60,8 +60,49 @@ filters out inaccurate fixes, impossible jumps and drift while standing still, t
 movement to `FareMeter`. Time with no position, such as before the first fix, is charged as
 waiting time. On Stop, `TripMeter` returns a `CompletedTrip` for the trip summary.
 
+When no usable fix arrives for 10 seconds or more, such as in a tunnel, the meter shows "GPS
+signal lost" instead of treating it as slow traffic. When the signal comes back, the straight-line
+distance from the last fix before the gap to the first one after it is charged by distance, and
+only the time that distance can't explain (at 26 km/h) is charged as waiting time
+(`FareMeter.recordGap`). That is the least a meter with perfect GPS could have charged at day
+rates, so a gap never inflates the fare. The trip summary says how much distance was filled in.
+
 To try it on an emulator, start a trip, then play a route from the emulator's
-**Extended controls > Location** panel.
+**Extended controls > Location** panel. On a phone, use a test route (below).
+
+## Testing with a route file (debug builds only)
+
+Debug builds show a **Test route** panel on the meter screen, so a known route such as Home to
+Work can be driven without leaving the desk. Release builds don't include it
+(`app/src/release/.../DevTools.kt` is an empty stand-in).
+
+1. Copy a `.kml` or `.kmz` file to the phone, for example into Downloads. Exports from Google
+   Earth, Google My Maps and Google Maps Timeline all work.
+2. Tap **Load KML/KMZ** and pick the file. The panel shows the route's length, how long it takes
+   and how many tunnels it has.
+3. Choose **1x**, **5x** or **20x**, then press **Start**. The route replaces real GPS and plays
+   back with a position every second of route time, using the file's times if it has them, or a
+   steady 50 km/h if not. The meter runs on the same sped-up clock, so the fare is the same at any
+   speed. At the end the car parks at the last point, so waiting time builds until Stop.
+4. **Use real GPS** goes back to normal (between trips only).
+
+**Tunnels.** Replay sends no positions through a tunnel, then a few scattered, inaccurate ones
+after it, as real GPS does. Mark a tunnel in the file in either of these ways:
+
+- Split the route into pieces in order, such as "Home to M8", "M8 tunnel" and "M8 to Work", and
+  name the tunnel piece (or a folder holding it) with the word "tunnel".
+- Or draw a polygon over the tunnel and name it with "tunnel".
+
+Either can use `<ExtendedData><Data name="tunnel"><value>true</value></Data></ExtendedData>`
+instead of the name. If every piece of the route ends up marked (say the whole line is called
+"Home to Work via M8 tunnel"), the marks are ignored.
+
+**Drop GPS** cuts the signal by hand for as long as it is on, with a test route or with real GPS.
+It also works with a mock location app on the same phone (Developer options > Select mock
+location app), for a quick check without a route file.
+
+The parser and playback are in `fare-engine` (`au.taximeter.fare.replay`), unit tested with a
+sample Sydney route in `fare-engine/src/test/resources/routes/`.
 
 Not yet handled: running with the screen off or the app in the background (needs a foreground
 service), public holiday dates, and choosing a fare area other than NSW Urban.

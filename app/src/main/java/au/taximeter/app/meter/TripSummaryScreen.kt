@@ -68,6 +68,15 @@ fun TripSummaryScreen(
             "${formatKm(trip.distanceKm)} · ${formatElapsed(trip.meteredMillis)} · ${summary.tariff}",
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (trip.gpsGaps > 0) {
+            Text(
+                "Includes ${formatKm(trip.gapDistanceKm)} filled in where GPS was lost " +
+                    "(${trip.gpsGaps} ${if (trip.gpsGaps == 1) "time" else "times"}, such as tunnels)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("gps-gaps"),
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
         summary.meteredLines.forEach { LineRow(it) }
