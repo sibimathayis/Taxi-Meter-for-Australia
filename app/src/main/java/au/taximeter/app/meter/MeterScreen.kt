@@ -49,7 +49,7 @@ import au.taximeter.fare.trip.TripState
 
 /** The meter screen, wired to its [MeterViewModel], GPS and the location permission prompt. */
 @Composable
-fun MeterRoute(modifier: Modifier = Modifier, viewModel: MeterViewModel = viewModel()) {
+fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, viewModel: MeterViewModel = viewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +103,7 @@ fun MeterRoute(modifier: Modifier = Modifier, viewModel: MeterViewModel = viewMo
             onResume = viewModel::resume,
             onStop = viewModel::stop,
             onNewTrip = viewModel::newTrip,
+            onOpenFareSettings = onOpenFareSettings,
             onOpenAppSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
@@ -126,13 +127,20 @@ fun MeterScreen(
     onOpenAppSettings: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFareSettings: () -> Unit = {},
 ) {
     val reading = state.reading
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = "Taxi Meter", style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = "Taxi Meter", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            // Fares can only be changed between trips, never while the meter is running.
+            if (reading.state == TripState.READY) {
+                TextButton(onClick = onOpenFareSettings, modifier = Modifier.testTag("fare-settings")) { Text("Fare settings") }
+            }
+        }
         Text(
             text = statusText(reading),
             style = MaterialTheme.typography.headlineSmall,

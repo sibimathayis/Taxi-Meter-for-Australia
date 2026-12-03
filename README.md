@@ -32,6 +32,11 @@ peak and holiday tariffs. Rates live in JSON files under
 `fare-engine/src/main/resources/tariffs/`, one per state (`nsw.json` today). To add a state,
 add a file there with the same shape.
 
+Fixed government levies charged on every trip go in the tariff file's top-level `levies` list,
+for example NSW's `{ "name": "NSW Government levy", "amount": "1.32" }` (the Passenger Service
+Levy, $1.20 plus GST). To change the amount, edit it there. Levies are not part of the metered
+fare; the trip summary adds them to the total.
+
 ```kotlin
 val nsw = TariffLoader.forState("NSW")
 val meter = FareMeter(nsw, "urban", startedAt = Instant.now(), holidays = PublicHolidayCalendar.NONE)
@@ -65,7 +70,7 @@ service), public holiday dates, and choosing a fare area other than NSW Urban.
 
 Stop opens the trip summary (`app/.../meter/TripSummaryScreen.kt`): flagfall, any start-time
 charge such as the NSW peak time hiring charge, distance and waiting time, the tariff used, and the
-metered fare. The driver can add extras by hand (toll, booking fee, or other with a note) and
+metered fare, then the NSW Government levy ($1.32). The driver can add extras by hand (toll, booking fee, or other with a note) and
 remove them again; the total updates as they do. **New trip** clears it and gets the meter ready.
 
 The sums live in `fare-engine` (`au.taximeter.fare.summary.TripSummary`), so they are unit tested
@@ -99,3 +104,22 @@ trip makes one to three requests.
 The client is `au.taximeter.fare.toll.TfnswTollCalculator` in `fare-engine`, tested without the
 network. Not yet handled: the Sydney Airport fixed-fare trial (tolls must not be added to those
 trips) and tolls outside NSW.
+## Changing fares
+
+Fares change from time to time, and they can be updated on the phone without a new build. On the
+meter screen, between trips, tap **Fare settings**. It lists every amount in the rates file
+(flagfall, per km rates, waiting time, peak charge and fees such as the NSW levy), grouped by fare
+area. Edit an amount and tap **Save rates**; the new rates apply from the next trip.
+
+- **Export** saves the rates in use as a JSON file, and **Import** loads one, so an updated file
+  can be edited on a computer and shared to every phone.
+- **Reset** goes back to the rates built into the app.
+- Amounts and imported files are checked before saving (a dollar figure up to $100 with at most
+  three decimal places, and a valid rates file for the right state); if anything is wrong nothing
+  changes and the screen says why.
+
+Edited rates are saved in the app's private storage (`files/tariffs/nsw.json`) by
+`app/.../rates/TariffRepository.kt`. Amounts are found by `TariffEditor` in `fare-engine`, which
+treats any `hiringCharge`, `waitingPerMinute`, `perKm` or `amount` value as editable, so a new fee
+added to the JSON shows up in Fare settings with no code change. To change the built-in rates
+for everyone, edit `fare-engine/src/main/resources/tariffs/nsw.json`.

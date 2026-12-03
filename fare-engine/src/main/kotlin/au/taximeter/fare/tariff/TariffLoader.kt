@@ -14,11 +14,13 @@ object TariffLoader {
     private val json = Json { ignoreUnknownKeys = false }
 
     /** Loads a bundled tariff, for example `forState("NSW")`. */
-    fun forState(state: String): StateTariff {
+    fun forState(state: String): StateTariff = parse(bundledText(state))
+
+    /** The JSON text of a bundled tariff, for example to start editing from or to reset to. */
+    fun bundledText(state: String): String {
         val path = "/tariffs/${state.lowercase()}.json"
-        val text = TariffLoader::class.java.getResourceAsStream(path)?.bufferedReader()?.use { it.readText() }
+        return TariffLoader::class.java.getResourceAsStream(path)?.bufferedReader()?.use { it.readText() }
             ?: throw IllegalArgumentException("No bundled tariff for state '$state' (looked for $path)")
-        return parse(text)
     }
 
     /** Parses tariff JSON. Throws [IllegalArgumentException] if the file is invalid. */
@@ -29,6 +31,7 @@ object TariffLoader {
             timeZone = ZoneId.of(file.timeZone),
             source = file.source,
             speedThresholdKmh = file.speedThresholdKmh.also { require(it > 0) { "speedThresholdKmh must be positive" } },
+            levies = file.levies.map { Levy(it.name, money(it.amount)) },
             areas = file.areas.mapValues { (id, area) -> area.toDomain(id) },
         )
     }

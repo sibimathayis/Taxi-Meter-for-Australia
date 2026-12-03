@@ -25,12 +25,22 @@ class TariffLoaderTest {
         assertEquals("NSW", nsw.state)
         assertEquals(setOf("urban", "country"), nsw.areas.keys)
         assertEquals(26, nsw.speedThresholdKmh)
+        assertEquals(listOf("NSW Government levy"), nsw.levies.map { it.name })
+        assertEquals(java.math.BigDecimal("1.32"), nsw.levies.single().amount)
     }
 
     @Test
     fun parsesAnotherStateFromJson() {
         val tariff = TariffLoader.parse(minimal.replace("RATE", "day"))
         assertEquals("Metro", tariff.area("metro").name)
+        assertTrue(tariff.levies.isEmpty()) // levies are optional
+    }
+
+    @Test
+    fun rejectsNegativeLevy() {
+        val json = minimal.replace("RATE", "day")
+            .replace("\"speedThresholdKmh\": 20,", "\"speedThresholdKmh\": 20, \"levies\": [ { \"name\": \"L\", \"amount\": \"-1\" } ],")
+        assertThrows(IllegalArgumentException::class.java) { TariffLoader.parse(json) }
     }
 
     @Test
