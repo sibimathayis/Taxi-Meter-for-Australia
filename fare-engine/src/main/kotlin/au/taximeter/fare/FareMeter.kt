@@ -72,6 +72,27 @@ class FareMeter(
         travelledKm += km
     }
 
+    /**
+     * Records movement across a GPS gap, such as a tunnel: [distanceMetres] (the straight line from
+     * the last position before the gap to the first one after it) covered in [durationSeconds].
+     *
+     * The whole distance is charged at the distance rate. Only the time the car can't have spent
+     * covering that distance at the speed threshold is charged as waiting time. That is the least a
+     * meter with perfect GPS could have charged at day rates (where the per km rate at the threshold
+     * speed equals the waiting rate), so a gap never inflates the fare, and the tunnel's distance
+     * shows as distance instead of disappearing into waiting time when traffic in it was slow.
+     */
+    fun recordGap(distanceMetres: Double, durationSeconds: Double) {
+        require(distanceMetres >= 0 && durationSeconds >= 0) { "Distance and duration must not be negative" }
+        require(distanceMetres.isFinite() && durationSeconds.isFinite()) { "Distance and duration must be finite" }
+        val km = BigDecimal.valueOf(distanceMetres).divide(THOUSAND, MC)
+        chargeDistance(km)
+        travelledKm += km
+        val drivingSeconds = distanceMetres / (speedThresholdKmh / 3.6)
+        val leftover = durationSeconds - drivingSeconds
+        if (leftover > 0) waitingSeconds += BigDecimal.valueOf(leftover)
+    }
+
     /** Records [seconds] stopped or in slow traffic. */
     fun recordWaiting(seconds: Double) = record(0.0, seconds)
 

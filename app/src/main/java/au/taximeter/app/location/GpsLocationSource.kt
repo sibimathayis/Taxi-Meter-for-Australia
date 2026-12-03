@@ -18,26 +18,23 @@ import au.taximeter.fare.trip.LocationFix
  * Uses the platform [LocationManager] rather than Google Play Services, so it works on phones
  * without Google apps and adds no dependency. Callbacks arrive on the main thread.
  */
-class GpsLocationSource(context: Context) {
+class GpsLocationSource(context: Context) : LocationSource {
     private val appContext = context.applicationContext
     private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var listener: LocationListener? = null
 
-    /** True if the user has granted precise (fine) location. */
-    fun hasPermission(): Boolean =
+    override val clock: MeterClock = SystemMeterClock
+
+    override fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** True if location (GPS) is switched on in the phone's settings. */
-    fun isGpsEnabled(): Boolean =
+    override fun isGpsEnabled(): Boolean =
         LocationManagerCompat.isLocationEnabled(locationManager) &&
             locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
 
-    /**
-     * Starts updates. [onFix] gets each new fix and [onGpsEnabledChanged] is told when the user
-     * turns location off or on. Does nothing if permission is missing; check [hasPermission] first.
-     */
-    fun start(onFix: (LocationFix) -> Unit, onGpsEnabledChanged: (Boolean) -> Unit) {
+    /** Starts updates. Does nothing if permission is missing; check [hasPermission] first. */
+    override fun start(onFix: (LocationFix) -> Unit, onGpsEnabledChanged: (Boolean) -> Unit) {
         stop()
         if (!hasPermission()) return
         val l = object : LocationListener {
@@ -65,7 +62,7 @@ class GpsLocationSource(context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         listener?.let { locationManager.removeUpdates(it) }
         listener = null
     }

@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import au.taximeter.app.BuildConfig
+import au.taximeter.app.dev.DevTools
 import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
@@ -112,6 +113,14 @@ fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, vi
             },
             onOpenLocationSettings = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             versionText = formatVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_COMMIT),
+            // Debug builds only: KML test route replay and Drop GPS. Nothing in release builds.
+            devPanel = {
+                DevTools.Panel(
+                    source = viewModel.location,
+                    tripActive = ui.reading.state == TripState.RUNNING || ui.reading.state == TripState.PAUSED,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            },
         )
     }
 }
@@ -131,6 +140,7 @@ fun MeterScreen(
     modifier: Modifier = Modifier,
     onOpenFareSettings: () -> Unit = {},
     versionText: String = "",
+    devPanel: @Composable () -> Unit = {},
 ) {
     val reading = state.reading
     Column(
@@ -149,6 +159,7 @@ fun MeterScreen(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.testTag("status"),
         )
+        devPanel()
 
         Spacer(Modifier.weight(1f))
 
@@ -177,6 +188,12 @@ fun MeterScreen(
                 text = "Location is off, so distance is not being measured.",
                 action = "Turn on location",
                 onAction = onOpenLocationSettings,
+            )
+            reading.state == TripState.RUNNING && reading.gpsLost -> Text(
+                text = "GPS signal lost (tunnel?). The distance will be added when it comes back.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.testTag("gps"),
             )
             reading.state == TripState.RUNNING -> Text(
                 text = reading.gpsAccuracyMetres?.let { "GPS ±${it.toInt()} m" } ?: "Waiting for GPS signal…",
