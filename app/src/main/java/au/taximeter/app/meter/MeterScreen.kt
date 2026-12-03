@@ -40,6 +40,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import au.taximeter.app.BuildConfig
 import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
@@ -110,6 +111,7 @@ fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, vi
                 )
             },
             onOpenLocationSettings = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+            versionText = formatVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_COMMIT),
         )
     }
 }
@@ -128,6 +130,7 @@ fun MeterScreen(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenFareSettings: () -> Unit = {},
+    versionText: String = "",
 ) {
     val reading = state.reading
     Column(
@@ -184,6 +187,16 @@ fun MeterScreen(
 
         Spacer(Modifier.weight(1f))
         Controls(reading.state, onStart, onPause, onResume, onStop, onNewTrip)
+
+        if (versionText.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = versionText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("version"),
+            )
+        }
     }
 }
 
@@ -281,6 +294,7 @@ private fun RunningMeterPreview() {
             permissionDenied = false,
             onStart = {}, onPause = {}, onResume = {}, onStop = {}, onNewTrip = {},
             onOpenAppSettings = {}, onOpenLocationSettings = {},
+            versionText = "v0.1.0 (1) · a1b2c3d",
         )
     }
 }

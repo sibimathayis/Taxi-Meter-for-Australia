@@ -21,5 +21,8 @@ class MainActivityTest {
         composeRule.onNodeWithTag("status").assertTextEquals("Ready")
         composeRule.onNodeWithTag("fare").assertTextEquals("$0.00")
         composeRule.onNodeWithText("Start").assertExists()
+        composeRule.onNodeWithTag("version").assertTextEquals(
+            au.taximeter.app.meter.formatVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_COMMIT),
+        )
     }
 }

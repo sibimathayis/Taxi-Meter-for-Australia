@@ -19,4 +19,10 @@ class FormatTest {
         assertEquals("3.47 km", formatKm(3.4699))
         assertEquals("12.50 km", formatKm(12.5))
     }
+
+    @Test
+    fun version() {
+        assertEquals("v0.1.0 (1) · a1b2c3d", formatVersion("0.1.0", 1, "a1b2c3d"))
+        assertEquals("v0.1.0 (1)", formatVersion("0.1.0", 1, ""))
+    }
 }
