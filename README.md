@@ -102,7 +102,8 @@ It also works with a mock location app on the same phone (Developer options > Se
 location app), for a quick check without a route file.
 
 The parser and playback are in `fare-engine` (`au.taximeter.fare.replay`), unit tested with a
-sample Sydney route in `fare-engine/src/test/resources/routes/`.
+sample Sydney route and the real Home to Work route (Marsfield to Alexandria, 23.2 km) in
+`fare-engine/src/test/resources/routes/`.
 
 Not yet handled: running with the screen off or the app in the background (needs a foreground
 service), public holiday dates, and choosing a fare area other than NSW Urban.
