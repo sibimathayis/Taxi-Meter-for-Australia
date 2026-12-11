@@ -28,6 +28,31 @@ class TripMeterTest {
         assertEquals(TripState.READY, reading.state)
         assertNull(reading.fare)
         assertEquals(0L, reading.elapsedMillis)
+        assertNull(reading.total)
+    }
+
+    @Test
+    fun meterTotalIncludesNswLevy() {
+        val m = meter()
+        m.start(dayStart, 0)
+        val reading = m.reading(0)
+        assertEquals(Money(517), reading.fare!!.total) // metered fare alone
+        assertEquals(listOf(Money(132)), reading.levies.map { it.amount })
+        assertEquals(Money(649), reading.total) // $5.17 flagfall + $1.32 levy
+    }
+
+    @Test
+    fun summaryTotalMatchesMeterTotal() {
+        val m = meter()
+        m.start(dayStart, 0)
+        m.onLocation(fix(0.0, 0))
+        for (s in 1..60) m.onLocation(fix(s * 1000.0 / 60, s * 1000L))
+        val shown = m.reading(60_000).total
+        val trip = m.stop(dayStart.plusSeconds(60), 60_000)
+        val summary = au.taximeter.fare.summary.TripSummary(trip)
+        assertEquals(Money(778), summary.meteredFare)
+        assertEquals(Money(132), summary.leviesTotal)
+        assertEquals(shown, summary.total)
     }
 
     @Test

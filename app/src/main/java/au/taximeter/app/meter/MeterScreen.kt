@@ -164,12 +164,12 @@ fun MeterScreen(
         Spacer(Modifier.weight(1f))
 
         Text(
-            text = (reading.fare?.total ?: Money.ZERO).toString(),
+            text = (reading.total ?: Money.ZERO).toString(),
             style = MaterialTheme.typography.displayLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.testTag("fare"),
         )
-        reading.fare?.let { Text(rateText(it), style = MaterialTheme.typography.bodyMedium) }
+        reading.fare?.let { Text(rateText(it, reading.levies), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("rate")) }
 
         Spacer(Modifier.height(24.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -279,9 +279,11 @@ private fun statusText(reading: MeterReading) = when (reading.state) {
     TripState.STOPPED -> "Trip ended"
 }
 
-private fun rateText(fare: Fare): String {
+private fun rateText(fare: Fare, levies: List<Charge>): String {
     val rate = "${fare.distanceRateId.replaceFirstChar { it.uppercase() }} rate"
-    return (listOf(rate) + fare.extraCharges.map { it.name }).joinToString(" · ")
+    // The fare shown includes the levies, so say so.
+    val levyNotes = levies.map { "incl. ${it.name} ${it.amount}" }
+    return (listOf(rate) + fare.extraCharges.map { it.name } + levyNotes).joinToString(" · ")
 }
 
 private fun hasFineLocation(context: Context) =
@@ -306,6 +308,7 @@ private fun RunningMeterPreview() {
                     distanceKm = 4.0,
                     elapsedMillis = 725_000,
                     gpsAccuracyMetres = 4.0,
+                    levies = listOf(Charge("NSW Government levy", Money(132))),
                 ),
             ),
             permissionDenied = false,
