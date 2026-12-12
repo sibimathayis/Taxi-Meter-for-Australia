@@ -75,3 +75,51 @@ class TripHistoryTest {
         assertEquals(base.plusSeconds(3600L * (TripHistory.MAX_TRIPS + 4)).toEpochMilli(), history.trips.first().id)
     }
 }
+
+class PassengerNotesTest {
+    private fun record(id: Long) = TripRecord(
+        id = id, startedAt = "2026-12-12T09:00:00Z", endedAt = "2026-12-12T09:15:00Z",
+        region = "NSW · Urban", tariff = "Urban, day rate", distanceKm = 10.0, meteredMillis = 900_000,
+        lines = listOf(RecordLine(LineKind.METERED, "Flagfall", 517)), totalCents = 517,
+    )
+
+    @Test
+    fun notesSurviveTheTripBeingSavedAgain() {
+        val notes = PassengerNotes(taxiPlate = "T1234", chargedCents = 900, receiptPhoto = "1.jpg")
+        val history = TripHistory().withTrip(record(1)).withNotes(1, notes).withTrip(record(1).copy(totalCents = 600))
+        assertEquals(notes, history.notesFor(1))
+        assertEquals(600, history.trips.single().totalCents)
+    }
+
+    @Test
+    fun notesCanBeSavedBeforeTheTrip() {
+        val history = TripHistory().withNotes(5, PassengerNotes(company = "13cabs")).withTrip(record(5))
+        assertEquals("13cabs", history.notesFor(5).company)
+    }
+
+    @Test
+    fun deletingATripDeletesItsNotes() {
+        val history = TripHistory().withTrip(record(1)).withNotes(1, PassengerNotes(driver = "Sam")).withoutTrip(1)
+        assertTrue(history.notes.isEmpty())
+        assertEquals(PassengerNotes(), history.notesFor(1))
+    }
+
+    @Test
+    fun emptyNotesAreNotKept() {
+        val history = TripHistory().withNotes(1, PassengerNotes(driver = "Sam")).withNotes(1, PassengerNotes())
+        assertTrue(history.notes.isEmpty())
+    }
+
+    @Test
+    fun differenceAndJson() {
+        val notes = PassengerNotes(chargedCents = 4500)
+        assertEquals(Money(565), notes.difference(Money(3935)))
+        assertEquals(null, PassengerNotes().difference(Money(3935)))
+        val history = TripHistory().withTrip(record(1)).withNotes(1, notes)
+        assertEquals(history, TripHistory.fromJson(history.toJson()))
+        // A history saved before KAN-34 has no notes and still loads.
+        val oldFile = TripHistory(history.trips).toJson().replace(",\"notes\":{}", "")
+        assertTrue(!oldFile.contains("notes"))
+        assertEquals(1, TripHistory.fromJson(oldFile).trips.size)
+    }
+}

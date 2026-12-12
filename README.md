@@ -1,6 +1,8 @@
 # Taxi Meter for Australia
 
-A driver-facing taxi meter Android app, written in Kotlin. NSW fares come first.
+A taxi meter Android app for passengers, written in Kotlin. The passenger starts it when the taxi
+trip starts and stops it at the end, then compares the app's fare with what the driver charged, to
+spot overcharging and report it (NSW Point to Point Commissioner, or the regulator in other states).
 
 ## Project layout
 
@@ -158,15 +160,21 @@ nothing leaves the device. **Trip history** on the meter screen (between trips) 
 newest first with the total; tap a trip for its breakdown or to delete it. The newest 1,000 trips
 are kept. The model is `fare-engine/.../history/TripRecord.kt`.
 
-## Receipts
+## Driver's receipt and sharing a trip
 
-**Share receipt** on the trip summary, and on each trip in Trip history, opens the Android share
-sheet with a plain-text receipt (KAN-29): date and time, fare area, tariff, distance, every fare
-line (flagfall, distance, waiting, levies, tolls and extras) and the total, so the driver can email
-it, text it or send it with any app. **Receipt details** in Trip history sets the business name,
-ABN, taxi plate and driver printed at the top. With an ABN the receipt is headed "Tax invoice" and
-shows the GST included (one eleventh of the total). The text is built in
-`fare-engine/.../receipt/Receipt.kt`.
+The trip summary, and each trip in Trip history, has a **Driver's receipt** section (KAN-34): the
+fare the driver charged, the taxi's number plate, company and driver, and a photo of the receipt
+(**Take photo** uses the camera app, **Choose photo** the photo picker; tap the photo to enlarge
+and pinch to zoom). The app shows how the charged fare compares with its own, in red when the
+driver charged more, and Trip history shows the charged amount next to each trip. These are what a
+fare complaint asks for. Notes are kept in `trips.json` beside the trips (`TripHistory.notes`) and
+photos in `files/receipts/`; deleting a trip deletes both.
+
+**Share trip** opens the Android share sheet with a plain-text record (KAN-29): the taxi details,
+date and time, fare area, tariff, distance, every fare line and the calculated total, then what
+the driver charged and the difference. The receipt photo is attached when there is one. The text
+is built in `fare-engine/.../receipt/Receipt.kt`.
+
 ## Automatic tolls
 
 When the trip stops, the app sends the route it drove (the GPS fixes used while the meter was

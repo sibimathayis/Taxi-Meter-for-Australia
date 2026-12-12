@@ -43,7 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
+import au.taximeter.app.history.TripHistoryStore
+import au.taximeter.app.receipt.PassengerNotesSection
 import au.taximeter.app.receipt.shareReceipt
+import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.TripRecord
 import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Charge
@@ -98,7 +101,14 @@ fun MeterRoute(
             onRemoveExtra = viewModel::removeExtra,
             onNewTrip = viewModel::newTrip,
             modifier = modifier,
-            onShareReceipt = { shareReceipt(context, TripRecord.from(summary, ui.regionLabel)) },
+            onShareReceipt = {
+                val record = TripRecord.from(summary, ui.regionLabel)
+                val notes = TripHistoryStore.get(context).history.value?.notesFor(record.id) ?: PassengerNotes()
+                shareReceipt(context, record, notes)
+            },
+            passengerSection = {
+                PassengerNotesSection(tripId = summary.trip.startedAt.toEpochMilli(), calculated = summary.total)
+            },
             fixedFare = ui.fixedFare,
             onUseFixedFare = viewModel::useFixedFare,
             onUseMeteredFare = viewModel::useMeteredFare,

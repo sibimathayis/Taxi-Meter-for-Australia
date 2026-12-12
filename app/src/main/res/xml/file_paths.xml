@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app hands to other apps: the camera writes receipt photos here, and shared trip records attach them (KAN-34). -->
+<paths>
+    <files-path name="receipts" path="receipts/" />
+</paths>

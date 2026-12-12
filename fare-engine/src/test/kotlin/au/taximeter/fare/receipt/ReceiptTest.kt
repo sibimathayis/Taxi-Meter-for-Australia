@@ -2,6 +2,7 @@ package au.taximeter.fare.receipt
 
 import au.taximeter.fare.Money
 import au.taximeter.fare.history.LineKind
+import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.RecordLine
 import au.taximeter.fare.history.TripRecord
 import org.junit.Assert.assertEquals
@@ -31,11 +32,11 @@ class ReceiptTest {
     )
 
     @Test
-    fun plainReceiptListsEveryLineAndTheTotal() {
+    fun plainRecordListsEveryLineAndTheTotal() {
         val r = Receipt.of(trip, zone = sydney)
-        assertEquals("Taxi receipt, Sat 12 Dec 2026, \$39.35", r.subject)
+        assertEquals("Taxi trip record, Sat 12 Dec 2026, \$39.35", r.subject)
         val expected = """
-            Taxi receipt
+            Taxi trip record
 
             Date: Sat 12 Dec 2026
             Time: 8:30 pm to 8:45 pm
@@ -43,6 +44,7 @@ class ReceiptTest {
             Tariff: Urban, day rate
             Distance: 10.00 km
 
+            Fare calculated by Taxi Meter
             Flagfall                   ${'$'}5.17
             Distance (10.00 km)       ${'$'}26.10
             Waiting time (2:00 min)    ${'$'}2.26
@@ -51,23 +53,24 @@ class ReceiptTest {
             --------------------------------
             Total                     ${'$'}39.35
 
-            Receipt no. 1765531800000
+            Trip no. 1765531800000
         """.trimIndent()
         assertEquals(expected, r.text)
-        assertFalse(r.text.contains("GST"))
+        assertFalse(r.text.contains("Charged"))
     }
 
     @Test
-    fun withAnAbnItIsATaxInvoiceShowingGst() {
-        val r = Receipt.of(trip, ReceiptDetails("Sibi's Taxis", "12 345 678 901", "T1234", " "), sydney)
-        assertTrue(r.text.startsWith("Tax invoice\nSibi's Taxis\nABN 12 345 678 901\nTaxi T1234\n\n"))
-        assertTrue(r.text.contains("Total includes GST of \$3.58"))
-        assertTrue(r.subject.startsWith("Tax invoice"))
+    fun withPassengerNotesItShowsTheTaxiAndWhatWasCharged() {
+        val notes = PassengerNotes(taxiPlate = "T1234", company = "Silver Taxis", driver = " ", chargedCents = 4500)
+        val r = Receipt.of(trip, notes, sydney)
+        assertTrue(r.text.startsWith("Taxi trip record\nTaxi T1234\nCompany Silver Taxis\n\n"))
+        assertTrue(r.text.contains("Charged by driver         \$45.00\nCharged \$5.65 more than calculated\n"))
+        assertEquals("Taxi trip record, Sat 12 Dec 2026, charged \$45.00, calculated \$39.35", r.subject)
     }
 
     @Test
-    fun gstIsOneEleventh() {
-        assertEquals(Money(300), Receipt.gstIncluded(Money(3300)))
-        assertEquals(Money(358), Receipt.gstIncluded(Money(3935)))
+    fun differenceWording() {
+        assertEquals("Charged \$1.00 less than calculated", Receipt.differenceText(Money(900), Money(1000)))
+        assertEquals("Charged the calculated fare", Receipt.differenceText(Money(1000), Money(1000)))
     }
 }
