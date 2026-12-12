@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Automatic tolls look up the driven route with the Transport for NSW Toll Calculator. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice announcements (KAN-19): lets the app find the device's text-to-speech engine on Android 11+. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <uses-feature android:name="android.hardware.location.gps" android:required="true" />
 
     <application
