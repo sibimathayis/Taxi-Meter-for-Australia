@@ -1,0 +1,79 @@
+{
+  "state": "SA",
+  "timeZone": "Australia/Adelaide",
+  "source": "SA Government, Taxi fares and charges (https://www.sa.gov.au/topics/driving-and-transport/industry-services/taxi-and-passenger-transport/taxi-fares-and-charges), metropolitan Adelaide fares from 1 October 2026 (tariffs 1 and 2, up to 4 passengers; waiting $49.20 an hour). Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [
+    {
+      "name": "Point-to-point transport levy",
+      "amount": "2.10",
+      "note": "Per metropolitan journey starting in Adelaide, from 1 October 2026."
+    }
+  ],
+  "areas": {
+    "metro": {
+      "name": "Metropolitan Adelaide",
+      "hiringCharge": "4.00",
+      "waitingPerMinute": "0.82",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.35"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.70"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "5.40"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "19:00"
+          }
+        }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Peak period fee",
+          "amount": "2.50",
+          "when": {
+            "on": [
+              "SATURDAY",
+              "SUNDAY",
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:01",
+            "to": "06:00"
+          }
+        }
+      ]
+    }
+  }
+}

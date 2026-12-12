@@ -1,0 +1,94 @@
+{
+  "state": "WA",
+  "timeZone": "Australia/Perth",
+  "source": "Department of Transport, Maximum rank or hail taxi fares (https://www.transport.wa.gov.au/On-demandTransport/on-demand-rank-or-hail-taxi-fares.asp), metropolitan Perth tariffs 1 and 2 (waiting $63.00 an hour). Regional divisions not included yet. Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [],
+  "areas": {
+    "metro": {
+      "name": "Metropolitan Perth",
+      "hiringCharge": "5.60",
+      "waitingPerMinute": "1.05",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.20"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.20"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "8.00"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "18:00"
+          }
+        }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Ultra-peak surcharge",
+          "amount": "4.70",
+          "when": {
+            "on": [
+              "SATURDAY",
+              "SUNDAY"
+            ],
+            "from": "00:00",
+            "to": "03:00"
+          }
+        },
+        {
+          "name": "Christmas Day surcharge",
+          "amount": "6.60",
+          "when": {
+            "on": [
+              "DATE:12-25"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "name": "New Year's Eve surcharge",
+          "amount": "7.70",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "18:00",
+            "to": "06:00"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "state": "NT",
+  "timeZone": "Australia/Darwin",
+  "source": "NT Government, Taxi and minibus areas and fares (https://nt.gov.au/taxi), rates current at 22 May 2026. Waiting is 10c per 5.2 s in Darwin, 5.3 s Alice Springs, 6.3 s Katherine, 5.4 s Nhulunbuy, shown here per minute. Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [],
+  "areas": {
+    "darwin": {
+      "name": "Darwin and Palmerston",
+      "hiringCharge": "5.90",
+      "waitingPerMinute": "1.154",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "1.95"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.38"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "7.10"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "18:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    },
+    "alice": {
+      "name": "Alice Springs",
+      "hiringCharge": "5.50",
+      "waitingPerMinute": "1.132",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.45"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.89"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "6.80"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "18:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    },
+    "katherine": {
+      "name": "Katherine",
+      "hiringCharge": "5.10",
+      "waitingPerMinute": "0.952",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.38"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.99"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "6.10"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "18:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    },
+    "nhulunbuy": {
+      "name": "Nhulunbuy (Gove)",
+      "hiringCharge": "7.40",
+      "waitingPerMinute": "1.111",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.53"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "3.11"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "8.80"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "18:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    }
+  }
+}

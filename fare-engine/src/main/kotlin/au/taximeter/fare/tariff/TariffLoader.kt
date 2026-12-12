@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.ZoneId
 
 /**
@@ -42,11 +43,14 @@ object TariffLoader {
         }
         fun rate(rateId: String) = rates[rateId]
             ?: throw IllegalArgumentException("Area '$id' refers to unknown distance rate '$rateId'")
+        (hiringChargeByRate.keys + waitingPerMinuteByRate.keys).forEach { rate(it) }
         return AreaTariff(
             id = id,
             name = name,
             hiringCharge = money(hiringCharge),
             waitingPerMinute = money(waitingPerMinute),
+            hiringChargeByRate = hiringChargeByRate.mapValues { money(it.value) },
+            waitingPerMinuteByRate = waitingPerMinuteByRate.mapValues { money(it.value) },
             distanceRates = rates,
             defaultDistanceRate = rate(defaultDistanceRate),
             distanceRateRules = distanceRateRules.map { DistanceRateRule(rate(it.rate), it.`when`.toDomain()) },
@@ -58,16 +62,22 @@ object TariffLoader {
         val days = mutableSetOf<DayOfWeek>()
         var holidays = false
         var dayBefore = false
+        val dates = mutableSetOf<MonthDay>()
         for (entry in on) {
-            when (entry) {
+            when {
+                // A date every year, written DATE:MM-DD, for example DATE:12-25 for Christmas Day.
+                entry.startsWith("DATE:") -> dates += runCatching { MonthDay.parse("--" + entry.removePrefix("DATE:")) }
+                    .getOrElse { throw IllegalArgumentException("Bad date '$entry' in time window; use DATE:MM-DD") }
+                else -> when (entry) {
                 "EVERY_DAY" -> days += DayOfWeek.entries
                 "PUBLIC_HOLIDAY" -> holidays = true
                 "DAY_BEFORE_PUBLIC_HOLIDAY" -> dayBefore = true
-                else -> days += runCatching { DayOfWeek.valueOf(entry) }
-                    .getOrElse { throw IllegalArgumentException("Unknown day '$entry' in time window") }
+                    else -> days += runCatching { DayOfWeek.valueOf(entry) }
+                        .getOrElse { throw IllegalArgumentException("Unknown day '$entry' in time window") }
+                }
             }
         }
-        return TimeWindow(days, holidays, dayBefore, LocalTime.parse(from), LocalTime.parse(to))
+        return TimeWindow(days, holidays, dayBefore, LocalTime.parse(from), LocalTime.parse(to), dates)
     }
 
     private fun money(text: String): BigDecimal =

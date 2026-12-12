@@ -41,6 +41,8 @@ class FareMeter(
     private val extraCharges = area.extraHiringChargesAt(startedAt, holidays)
         .map { Charge(it.name, it.amount.toMoney()) }
 
+    private val waitingPerMinute = area.waitingPerMinuteFor(distanceRate)
+
     private var travelledKm = BigDecimal.ZERO
     private var distanceCharge = BigDecimal.ZERO
     private var chargedKm = BigDecimal.ZERO
@@ -101,10 +103,10 @@ class FareMeter(
 
     /** The fare so far. */
     fun fare(): Fare = Fare(
-        hiringCharge = area.hiringCharge.toMoney(),
+        hiringCharge = area.hiringChargeFor(distanceRate).toMoney(),
         extraCharges = extraCharges,
         distanceCharge = distanceCharge.toMoney(),
-        waitingCharge = waitingSeconds.divide(SIXTY, MC).multiply(area.waitingPerMinute, MC).toMoney(),
+        waitingCharge = waitingSeconds.divide(SIXTY, MC).multiply(waitingPerMinute, MC).toMoney(),
         distanceRateId = distanceRate.id,
     )
 

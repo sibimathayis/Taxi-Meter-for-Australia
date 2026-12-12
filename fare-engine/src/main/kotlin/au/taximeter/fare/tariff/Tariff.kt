@@ -5,6 +5,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.ZoneId
 
 /** All fare rules for one state or territory, loaded from a tariff file by [TariffLoader]. */
@@ -35,6 +36,10 @@ class AreaTariff(
     val hiringCharge: BigDecimal,
     /** Dollars per minute while the vehicle is below the speed threshold. */
     val waitingPerMinute: BigDecimal,
+    /** Flagfall by distance rate id, where a rate has its own (for example a night tariff flagfall). */
+    val hiringChargeByRate: Map<String, BigDecimal> = emptyMap(),
+    /** Waiting rate by distance rate id, where a rate has its own. */
+    val waitingPerMinuteByRate: Map<String, BigDecimal> = emptyMap(),
     /** Distance rates keyed by id, for example `day` and `night`. */
     val distanceRates: Map<String, DistanceRate>,
     /** Rate used when no [distanceRateRules] entry matches the start of the trip. */
@@ -48,9 +53,19 @@ class AreaTariff(
     fun distanceRateAt(start: LocalDateTime, holidays: PublicHolidayCalendar): DistanceRate =
         distanceRateRules.firstOrNull { it.window.contains(start, holidays) }?.rate ?: defaultDistanceRate
 
-    /** The extra hiring charges that apply to a trip that starts at [start]. */
+    /** Flagfall for a trip on [rate]. */
+    fun hiringChargeFor(rate: DistanceRate): BigDecimal = hiringChargeByRate[rate.id] ?: hiringCharge
+
+    /** Waiting rate per minute for a trip on [rate]. */
+    fun waitingPerMinuteFor(rate: DistanceRate): BigDecimal = waitingPerMinuteByRate[rate.id] ?: waitingPerMinute
+
+    /**
+     * The extra hiring charges that apply to a trip that starts at [start]. Charges with the same
+     * name are charged once, so one fee can have several windows (for example a late-night fee
+     * from 7pm on Fridays and Saturdays and from midnight on other days).
+     */
     fun extraHiringChargesAt(start: LocalDateTime, holidays: PublicHolidayCalendar): List<ExtraHiringCharge> =
-        extraHiringCharges.filter { it.window.contains(start, holidays) }
+        extraHiringCharges.filter { it.window.contains(start, holidays) }.distinctBy { it.name }
 }
 
 /**
@@ -82,6 +97,8 @@ class ExtraHiringCharge(val name: String, val amount: BigDecimal, val window: Ti
 /**
  * A daily window, such as 10pm to 6am, that starts on certain days. A window whose [to] is not
  * after [from] runs past midnight into the next day: 10pm Friday to 6am is open at 2am Saturday.
+ * One with [from] equal to [to], such as 00:00 to 00:00, is the whole day. [dates] are days of the
+ * year it also starts on, such as Christmas Day.
  */
 class TimeWindow(
     val days: Set<DayOfWeek>,
@@ -89,6 +106,7 @@ class TimeWindow(
     val onDayBeforePublicHoliday: Boolean,
     val from: LocalTime,
     val to: LocalTime,
+    val dates: Set<MonthDay> = emptySet(),
 ) {
     fun contains(at: LocalDateTime, holidays: PublicHolidayCalendar): Boolean {
         val time = at.toLocalTime()
@@ -103,6 +121,7 @@ class TimeWindow(
 
     private fun startsOn(date: LocalDate, holidays: PublicHolidayCalendar): Boolean =
         date.dayOfWeek in days ||
+            MonthDay.from(date) in dates ||
             (onPublicHolidays && holidays.isPublicHoliday(date)) ||
             (onDayBeforePublicHoliday && holidays.isPublicHoliday(date.plusDays(1)))
 }

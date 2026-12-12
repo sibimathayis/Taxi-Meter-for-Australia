@@ -1,0 +1,222 @@
+{
+  "state": "TAS",
+  "timeZone": "Australia/Hobart",
+  "source": "Taxi and Hire Vehicle Industries (Taxi Fares) Order 2025, Schedule 2, 29 January 2026 to 28 January 2027 (https://www.legislation.tas.gov.au/view/whole/html/inforce/current/sr-2025-001). From 29 January 2027 one set of fares applies everywhere: flagfall $6.20, $2.81/km first tariff, $3.36/km second tariff, 75.8c a minute. Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [],
+  "areas": {
+    "urban": {
+      "name": "Urban (Hobart, Launceston, Burnie, Devonport and others)",
+      "hiringCharge": "5.40",
+      "waitingPerMinute": "0.747",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.47"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.96"
+          }
+        ]
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "20:00"
+          }
+        }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Late-night surcharge",
+          "amount": "4.00",
+          "when": {
+            "on": [
+              "FRIDAY",
+              "SATURDAY"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        },
+        {
+          "name": "New Year's Eve surcharge",
+          "amount": "7.00",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        }
+      ]
+    },
+    "regional": {
+      "name": "Other regional areas",
+      "hiringCharge": "5.40",
+      "waitingPerMinute": "0.735",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.44"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.93"
+          }
+        ]
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "20:00"
+          }
+        }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Late-night surcharge",
+          "amount": "4.00",
+          "when": {
+            "on": [
+              "FRIDAY",
+              "SATURDAY"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        },
+        {
+          "name": "New Year's Eve surcharge",
+          "amount": "7.00",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        }
+      ]
+    },
+    "islands": {
+      "name": "King Island and Flinders Island",
+      "hiringCharge": "5.90",
+      "waitingPerMinute": "0.748",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.68"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "3.20"
+          }
+        ]
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "20:00"
+          }
+        }
+      ],
+      "extraHiringCharges": [
+        {
+          "name": "Late-night surcharge",
+          "amount": "4.00",
+          "when": {
+            "on": [
+              "FRIDAY",
+              "SATURDAY"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        },
+        {
+          "name": "New Year's Eve surcharge",
+          "amount": "7.00",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "22:00",
+            "to": "06:00"
+          }
+        }
+      ]
+    }
+  }
+}
