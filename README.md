@@ -185,6 +185,16 @@ drop-off pins. **Open in Google Maps** opens directions from pick-up to drop-off
 points along the route, so Google's line is close to, but not exactly, the road taken. **Share
 GPX** sends the exact route as a GPX file for OsmAnd, Google Earth, Google My Maps and others.
 
+### Waiting time on the map
+
+Each saved position also says how the way to it was charged (KAN-36, `route/TripRoute.kt`
+`Leg`): by distance, as waiting time (stopped or below the speed threshold, 26 km/h in NSW),
+across a GPS gap, or not at all (first fix after Start or Resume). The map colours the line purple
+for the distance rate, orange for waiting time and dashed grey where GPS was lost or the meter was
+paused, and drops an orange clock pin where each stretch of waiting began. Tap a pin for how long
+it lasted, the clock times and about what it cost at the trip's waiting rate. Stretches under 15
+seconds get no pin but still count in the "Waiting time charged" total above the map.
+
 ## Automatic tolls
 
 When the trip stops, the app sends the route it drove (the GPS fixes used while the meter was

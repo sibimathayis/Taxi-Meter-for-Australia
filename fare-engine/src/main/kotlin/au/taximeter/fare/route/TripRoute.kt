@@ -1,5 +1,6 @@
 package au.taximeter.fare.route
 
+import au.taximeter.fare.Money
 import au.taximeter.fare.toll.Polyline
 import au.taximeter.fare.toll.RoutePoint
 import kotlinx.serialization.Serializable
@@ -7,13 +8,34 @@ import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.util.Locale
 
-/** One GPS position on a trip's route, and when it was taken. */
+/** How the way to a [TrackPoint] from the one before it was charged (KAN-36). */
+@Serializable
+enum class Leg {
+    /** First position after Start or Resume: nothing driven is charged on the way here. */
+    START,
+
+    /** Moving at or above the speed threshold: charged at the distance rate. */
+    DISTANCE,
+
+    /** Stopped or below the speed threshold (26 km/h in NSW): charged as waiting time. */
+    WAITING,
+
+    /** GPS was lost (a tunnel): the distance is charged, and any time left over as waiting. */
+    GAP,
+}
+
+/** One GPS position on a trip's route, when it was taken, and how the way to it was charged. */
 @Serializable
 data class TrackPoint(
     val lat: Double,
     val lon: Double,
     /** Milliseconds since the meter started. */
     val t: Long,
+    val leg: Leg = Leg.DISTANCE,
+    /** Milliseconds charged as waiting time on the way here (for [Leg.START], before this first position). */
+    val w: Long = 0,
+    /** Milliseconds charged as waiting time here after arriving, until Pause or Stop. */
+    val after: Long = 0,
 ) {
     val point: RoutePoint get() = RoutePoint(lat, lon)
 }
@@ -30,12 +52,83 @@ data class TripRoute(
     /** When the meter started, ISO-8601. */
     val startedAt: String,
     val points: List<TrackPoint>,
+    /** The waiting time rate charged on the trip, in cents per minute; 0 if not known. */
+    val waitingCentsPerMinute: Double = 0.0,
 ) {
     val start: TrackPoint? get() = points.firstOrNull()
     val end: TrackPoint? get() = points.lastOrNull()
 
     /** The time of [p] on the wall clock. */
     fun timeOf(p: TrackPoint): Instant = Instant.parse(startedAt).plusMillis(p.t)
+
+    /** The wall clock time [millis] after the meter started. */
+    fun timeAt(millis: Long): Instant = Instant.parse(startedAt).plusMillis(millis)
+
+    /** Total time charged as waiting, in milliseconds. */
+    val waitingMillis: Long get() = points.sumOf { it.w + it.after }
+
+    /**
+     * Where waiting time was charged (KAN-36): each stretch of waiting, joined up when one follows
+     * straight on from another, placed where it began. Stretches shorter than [minSeconds] are left
+     * out, so slowing for a corner doesn't put a pin on the map; they still count in [waitingMillis].
+     */
+    fun waitingPeriods(minSeconds: Long = 15): List<WaitingPeriod> {
+        // Each piece of waiting: where it was, when it began and how long it lasted.
+        data class Piece(val at: TrackPoint, val start: Long, val millis: Long)
+        val pieces = mutableListOf<Piece>()
+        points.forEachIndexed { i, p ->
+            val before = points.getOrNull(i - 1)
+            if (p.w > 0) {
+                when (p.leg) {
+                    Leg.START -> pieces += Piece(p, p.t - p.w, p.w)
+                    // Slow driving or a tunnel: the waiting began at the previous position.
+                    Leg.WAITING, Leg.GAP, Leg.DISTANCE -> pieces += Piece(before ?: p, p.t - p.w, p.w)
+                }
+            }
+            if (p.after > 0) pieces += Piece(p, p.t, p.after)
+        }
+        val periods = mutableListOf<WaitingPeriod>()
+        var current: Piece? = null
+        for (piece in pieces) {
+            val c = current
+            current = if (c != null && piece.start - (c.start + c.millis) <= JOIN_MILLIS) {
+                c.copy(millis = piece.start + piece.millis - c.start)
+            } else {
+                c?.let { periods += period(it.at, it.start, it.millis) }
+                piece
+            }
+        }
+        current?.let { periods += period(it.at, it.start, it.millis) }
+        return periods.filter { it.millis >= minSeconds * 1000 }
+    }
+
+    /**
+     * The route split into stretches charged the same way, for colouring the line on the map. Each
+     * stretch starts at the last point of the one before, so the line has no breaks.
+     */
+    fun stretches(): List<Stretch> {
+        val out = mutableListOf<Stretch>()
+        var current = mutableListOf<TrackPoint>()
+        var leg: Leg? = null
+        for (i in 1 until points.size) {
+            val p = points[i]
+            if (p.leg != leg) {
+                if (leg != null) out += Stretch(leg, current)
+                leg = p.leg
+                current = mutableListOf(points[i - 1])
+            }
+            current += p
+        }
+        if (leg != null) out += Stretch(leg, current)
+        return out
+    }
+
+    private fun period(at: TrackPoint, start: Long, millis: Long) = WaitingPeriod(
+        at = at,
+        startMillis = start,
+        millis = millis,
+        charge = if (waitingCentsPerMinute > 0) Money(Math.round(millis / 60_000.0 * waitingCentsPerMinute)) else null,
+    )
 
     /**
      * A Google Maps directions link from pick-up to drop-off through up to [maxWaypoints] points
@@ -91,6 +184,9 @@ data class TripRoute(
     fun toJson(): String = json.encodeToString(serializer(), this)
 
     companion object {
+        /** Waiting pieces closer together than this are one period. */
+        private const val JOIN_MILLIS = 1_000L
+
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Reads a saved route, or null if the text isn't one. */
@@ -101,3 +197,19 @@ data class TripRoute(
         private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     }
 }
+
+/** A stretch of the trip charged as waiting time (KAN-36), for a pin on the route map. */
+data class WaitingPeriod(
+    /** Where the taxi was when the waiting began. */
+    val at: TrackPoint,
+    /** When it began, in milliseconds since the meter started. */
+    val startMillis: Long,
+    val millis: Long,
+    /** About what it cost at the trip's waiting rate, or null if the rate isn't known. */
+    val charge: Money?,
+) {
+    val endMillis: Long get() = startMillis + millis
+}
+
+/** Part of the route charged one way ([leg]), as a line through [points]. */
+data class Stretch(val leg: Leg, val points: List<TrackPoint>)
