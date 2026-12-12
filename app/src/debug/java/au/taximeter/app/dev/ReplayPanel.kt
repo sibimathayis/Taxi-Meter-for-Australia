@@ -130,7 +130,7 @@ fun ReplayPanel(sim: SimulatedGps, tripActive: Boolean, modifier: Modifier = Mod
     }
 }
 
-private val SPEEDS = listOf(1, 5, 20)
+private val SPEEDS = listOf(1, 5, 20, 60)
 
 private fun readRoute(context: Context, uri: Uri) =
     KmlParser.parse(
