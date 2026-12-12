@@ -1,5 +1,5 @@
 {
-  "about": "Airport fees passed on to taxi passengers (KAN-30). A fee applies when the trip's first GPS position (pick-up) or, where 'dropOff' is true, its last position falls inside one of the fee's zones. Zones are circles around the terminals: centres are from Wikipedia (airport or airport-station coordinates), radii are generous so a pick-up anywhere at the terminal kerb counts. Amounts are what the airport or state government publishes; check them when airports change their charges (usually 1 July).",
+  "about": "Airport fees passed on to taxi passengers (KAN-30, KAN-31). A fee applies when the trip's first GPS position (pick-up) or, where 'dropOff' is true, its last position falls inside one of the fee's zones. Zones are circles around each terminal's kerb and taxi rank, placed from OpenStreetMap (terminal buildings, taxi ranks and airport bus stops, looked up 2026-12-12). Amounts are what the airport or state government publishes; check them when airports change their charges (usually 1 July).",
   "fees": [
     {
       "id": "syd",
@@ -9,10 +9,54 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "T1 International", "latitude": -33.93406, "longitude": 151.16578, "radiusMetres": 450 },
-        { "name": "T2 and T3 Domestic", "latitude": -33.93365, "longitude": 151.18071, "radiusMetres": 550 }
+        {
+          "name": "T1 International",
+          "latitude": -33.93406,
+          "longitude": 151.16578,
+          "radiusMetres": 450
+        },
+        {
+          "name": "T2 and T3 Domestic",
+          "latitude": -33.93365,
+          "longitude": 151.18071,
+          "radiusMetres": 550
+        }
       ],
       "source": "Sydney Airport Ground Transport Access Fee, $5.45 from 21 June 2023 (NSW Taxi Council notice, https://www.nswtaxi.org.au/post/sydney-airport-update-ground-transport-access-fee-system-price-adjustment). Passed on for metered trips from the T1 and T2/T3 ranks (IPART final report, May 2025). Drop-off is free. Not charged on top of the $60/$80 fixed fare to the CBD. Sydney Airport does not publish the current amount; check it. Checked 2026-12-12."
+    },
+    {
+      "id": "ntl",
+      "state": "NSW",
+      "airport": "Newcastle Airport",
+      "amount": "4.40",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -32.8043,
+          "longitude": 151.8401,
+          "radiusMetres": 450
+        }
+      ],
+      "source": "Newcastle Airport: a $4 plus GST levy per trip is 'added to all fares leaving Newcastle Airport' (https://newcastleairport.com.au/property-commercial/information-for-taxi-rideshare-drivers). Checked 2026-12-12."
+    },
+    {
+      "id": "bnk",
+      "state": "NSW",
+      "airport": "Ballina Byron Airport",
+      "amount": "4.00",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -28.8375,
+          "longitude": 153.5564,
+          "radiusMetres": 400
+        }
+      ],
+      "source": "Ballina Shire Council 2026/27 fees and charges (adopted 25 June 2026): Ground Transport Area Access Permit, taxi/rideshare $4 incl. GST per airport precinct departure (https://ballina.nsw.gov.au/files/assets/public/v/4/council/documents/2026-27-fees-and-charges-adopted-25-june-2026.pdf). Checked 2026-12-12."
     },
     {
       "id": "mel",
@@ -22,9 +66,31 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "T1 to T4", "latitude": -37.67333, "longitude": 144.84333, "radiusMetres": 1300 }
+        {
+          "name": "T1 to T4",
+          "latitude": -37.6715,
+          "longitude": 144.8505,
+          "radiusMetres": 700
+        }
       ],
       "source": "Melbourne Airport taxi access fee $5.26 incl. GST from 1 July 2026, charged on leaving the taxi holding yard (https://www.melbourneairport.com.au/corporate/taxi-access). ESC maximum fares list the airport taxi rank fee as pass-through. Drop-off is free. Checked 2026-12-12."
+    },
+    {
+      "id": "avv",
+      "state": "VIC",
+      "airport": "Avalon Airport",
+      "amount": "4.40",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -38.0267,
+          "longitude": 144.474,
+          "radiusMetres": 450
+        }
+      ],
+      "source": "Avalon Airport: '$4.40 AUD (GST inclusive) fee for all Taxi and Ride Share vehicles accessing the airport to pick up passengers' (https://avalonairport.com.au/operations/ground-transport/). Checked 2026-12-12."
     },
     {
       "id": "bne",
@@ -34,10 +100,139 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "Domestic Terminal", "latitude": -27.3853, "longitude": 153.1185, "radiusMetres": 550 },
-        { "name": "International Terminal", "latitude": -27.4027, "longitude": 153.1088, "radiusMetres": 500 }
+        {
+          "name": "Domestic Terminal",
+          "latitude": -27.3855,
+          "longitude": 153.12,
+          "radiusMetres": 500
+        },
+        {
+          "name": "International Terminal",
+          "latitude": -27.4028,
+          "longitude": 153.1095,
+          "radiusMetres": 450
+        }
       ],
       "source": "Brisbane Airport: 'a fee of $4.86 added to any fares collected from the airport' (https://bne.com.au/passenger/to-and-from/transport-options). Checked 2026-12-12."
+    },
+    {
+      "id": "ool",
+      "state": "QLD",
+      "airport": "Gold Coast Airport",
+      "amount": "4.50",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -28.1667,
+          "longitude": 153.5134,
+          "radiusMetres": 450
+        }
+      ],
+      "source": "Gold Coast Airport ground transport fees: taxis $4.50 for each entry into the ground transport holding area (https://www.goldcoastairport.com.au/en_GB/corporate-partnerships/operations-regulations/ground-transport-overview/ground-transport-deliveries). Queensland fare rules: airport fees are added to the fare. Checked 2026-12-12."
+    },
+    {
+      "id": "mcy",
+      "state": "QLD",
+      "airport": "Sunshine Coast Airport",
+      "amount": "4.75",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -26.6058,
+          "longitude": 153.088,
+          "radiusMetres": 400
+        }
+      ],
+      "source": "Sunshine Coast Airport: 'a $4.32 (+GST) pick-up fee applies to all taxi trips', $4.75 with GST (https://www.sunshinecoastairport.com.au/to-and-from-the-airport/transport-options/taxis/). Checked 2026-12-12."
+    },
+    {
+      "id": "cns-int",
+      "state": "QLD",
+      "airport": "Cairns Airport International",
+      "amount": "5.00",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "T1 International",
+          "latitude": -16.8727,
+          "longitude": 145.757,
+          "radiusMetres": 220
+        }
+      ],
+      "source": "Cairns Airport taxi ground access charge: International Terminal $5.00 per pick-up, 'payable to the driver of the taxi and will be added to the meter' (https://www.cairnsairport.com.au/travelling/parking-and-transport/transport-options/taxis/). Checked 2026-12-12."
+    },
+    {
+      "id": "cns-dom",
+      "state": "QLD",
+      "airport": "Cairns Airport Domestic",
+      "amount": "4.00",
+      "pickUp": true,
+      "dropOff": true,
+      "zones": [
+        {
+          "name": "T2 Domestic",
+          "latitude": -16.8752,
+          "longitude": 145.7534,
+          "radiusMetres": 250
+        }
+      ],
+      "source": "Cairns Airport taxi ground access charge: Domestic Terminal $4.00 per pick-up and $4.00 per drop-off, added to the meter (https://www.cairnsairport.com.au/travelling/parking-and-transport/transport-options/taxis/). Checked 2026-12-12."
+    },
+    {
+      "id": "tsv",
+      "state": "QLD",
+      "airport": "Townsville Airport",
+      "amount": "3.80",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -19.2562,
+          "longitude": 146.7706,
+          "radiusMetres": 450
+        }
+      ],
+      "source": "Townsville Airport: 'a $3.80 airport toll applies to both taxis and rideshare services, paid by the passenger' (https://www.townsvilleairport.com.au/transport/transport-overview/transport-options). Checked 2026-12-12."
+    },
+    {
+      "id": "mky",
+      "state": "QLD",
+      "airport": "Mackay Airport",
+      "amount": "3.50",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -21.1759,
+          "longitude": 149.1818,
+          "radiusMetres": 400
+        }
+      ],
+      "source": "Mackay Airport: drivers picking up from the airport charge a $3.50 toll on top of the metered fare (https://mackayairport.com.au/travelling/parking-and-transport/transport-options/taxis). Checked 2026-12-12."
+    },
+    {
+      "id": "rok",
+      "state": "QLD",
+      "airport": "Rockhampton Airport",
+      "amount": "3.00",
+      "pickUp": true,
+      "dropOff": true,
+      "zones": [
+        {
+          "name": "Terminal",
+          "latitude": -23.3779,
+          "longitude": 150.4782,
+          "radiusMetres": 400
+        }
+      ],
+      "source": "Rockhampton Airport: $3.00 for each exit of the taxi/rideshare lane, used for pick-ups and drop-offs; passengers who won't pay the airport fee can't be dropped off in the precinct (https://www.rockhamptonairport.com.au/Parking-Transport/Ground-Transport-Operators). Checked 2026-12-12."
     },
     {
       "id": "adl",
@@ -47,7 +242,12 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "T1", "latitude": -34.94500, "longitude": 138.53056, "radiusMetres": 1300 }
+        {
+          "name": "T1",
+          "latitude": -34.9385,
+          "longitude": 138.5375,
+          "radiusMetres": 500
+        }
       ],
       "source": "SA Government, Taxi fares and charges: Adelaide Airport Service Fee $4.75, pick up from T1 Airport Terminal Taxi Rank (https://www.sa.gov.au/topics/driving-and-transport/industry-services/taxi-and-passenger-transport/taxi-fares-and-charges). Checked 2026-12-12."
     },
@@ -59,10 +259,26 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "T1 and T2", "latitude": -31.94403, "longitude": 115.97483, "radiusMetres": 700 },
-        { "name": "T3 and T4", "latitude": -31.92900, "longitude": 115.95200, "radiusMetres": 900 }
+        {
+          "name": "T1 and T2",
+          "latitude": -31.9425,
+          "longitude": 115.974,
+          "radiusMetres": 600
+        },
+        {
+          "name": "T3 and T4",
+          "latitude": -31.934,
+          "longitude": 115.9607,
+          "radiusMetres": 450
+        },
+        {
+          "name": "Regional charter terminals",
+          "latitude": -31.925,
+          "longitude": 115.962,
+          "radiusMetres": 350
+        }
       ],
-      "source": "Perth Airport: 'a $4.70 airport fee applies to all taxi and rideshare pick-ups at Perth Airport' (https://www.perthairport.com.au/to-and-from-the-airport/transport-options/taxis-and-rideshare). T3/T4 zone centre is approximate. Checked 2026-12-12."
+      "source": "Perth Airport: 'a $4.70 airport fee applies to all taxi and rideshare pick-ups at Perth Airport' (https://www.perthairport.com.au/to-and-from-the-airport/transport-options/taxis-and-rideshare). Checked 2026-12-12."
     },
     {
       "id": "cbr",
@@ -72,7 +288,12 @@
       "pickUp": true,
       "dropOff": false,
       "zones": [
-        { "name": "Terminal", "latitude": -35.30694, "longitude": 149.19500, "radiusMetres": 1100 }
+        {
+          "name": "Terminal",
+          "latitude": -35.3078,
+          "longitude": 149.1905,
+          "radiusMetres": 500
+        }
       ],
       "source": "ACT Maximum Fares for Taxi Services Determination 2026 (No 1), DI2026-35: Airport Toll $3.00 for journeys starting at the Canberra Airport taxi rank; shared equally on multiple hirings. The $1.20 commissionaire surcharge applies only when a commissionaire is on duty, so it is added by hand (https://www.legislation.act.gov.au/di/2026-35/). Checked 2026-12-12."
     },
@@ -84,7 +305,12 @@
       "pickUp": true,
       "dropOff": true,
       "zones": [
-        { "name": "Terminal", "latitude": -42.83667, "longitude": 147.51000, "radiusMetres": 1200 }
+        {
+          "name": "Terminal",
+          "latitude": -42.8373,
+          "longitude": 147.5057,
+          "radiusMetres": 450
+        }
       ],
       "source": "Hobart Airport: $2.90 incl. GST per entry to the taxi rank and the passenger drop-off area (https://hobartairport.com.au/corporate/working-at-hba/commercial-vehicles/). The Taxi Fares Order 2025 cl 5(4) allows entry or exit fees incurred during the hire to be charged. Checked 2026-12-12."
     }

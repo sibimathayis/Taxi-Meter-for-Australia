@@ -30,6 +30,7 @@ class AirportFeesTest {
     @Test
     fun everyStateWithAPublishedFeeHasOne() {
         assertEquals(setOf("NSW", "VIC", "QLD", "SA", "WA", "ACT", "TAS"), fees.fees.map { it.state }.toSet())
+        assertEquals(17, fees.fees.size)
         assertEquals(Money(545), fees.fees.single { it.id == "syd" }.amount)
         assertTrue(fees.fees.all { it.source.contains("https://") })
     }
@@ -74,16 +75,58 @@ class AirportFeesTest {
             "ACT" to RoutePoint(-35.2809, 149.1300),
         )
         val airports = mapOf(
-            "mel" to ("VIC" to RoutePoint(-37.6690, 144.8410)),
+            "mel" to ("VIC" to RoutePoint(-37.66935, 144.85024)),
             "bne" to ("QLD" to RoutePoint(-27.4030, 153.1090)),
-            "adl" to ("SA" to RoutePoint(-34.9450, 138.5306)),
+            "adl" to ("SA" to RoutePoint(-34.93860, 138.53624)),
             "per" to ("WA" to RoutePoint(-31.9440, 115.9748)),
-            "cbr" to ("ACT" to RoutePoint(-35.3069, 149.1950)),
+            "cbr" to ("ACT" to RoutePoint(-35.30760, 149.18999)),
         )
         airports.forEach { (id, at) ->
             val (state, airport) = at
             assertEquals(id, listOf(id), ids(state, airport, cities.getValue(state)))
             assertEquals(id, emptyList<String>(), ids(state, cities.getValue(state), cities.getValue(state)))
+        }
+    }
+
+    @Test
+    fun regionalAirportPickUps() {
+        // Each airport's terminal or taxi rank on OpenStreetMap, and the centre of the town it serves.
+        val airports = listOf(
+            Triple("ntl", "NSW", RoutePoint(-32.80427, 151.84012)) to RoutePoint(-32.9283, 151.7817),
+            Triple("bnk", "NSW", RoutePoint(-28.83748, 153.55639)) to RoutePoint(-28.8667, 153.5667),
+            Triple("avv", "VIC", RoutePoint(-38.02635, 144.47343)) to RoutePoint(-38.1499, 144.3617),
+            Triple("ool", "QLD", RoutePoint(-28.16673, 153.51344)) to RoutePoint(-28.0023, 153.4145),
+            Triple("mcy", "QLD", RoutePoint(-26.60639, 153.08830)) to RoutePoint(-26.6578, 153.0919),
+            Triple("cns-int", "QLD", RoutePoint(-16.87269, 145.75695)) to RoutePoint(-16.9186, 145.7781),
+            Triple("cns-dom", "QLD", RoutePoint(-16.87499, 145.75318)) to RoutePoint(-16.9186, 145.7781),
+            Triple("tsv", "QLD", RoutePoint(-19.25621, 146.77060)) to RoutePoint(-19.2590, 146.8169),
+            Triple("mky", "QLD", RoutePoint(-21.17587, 149.18177)) to RoutePoint(-21.1411, 149.1861),
+            Triple("rok", "QLD", RoutePoint(-23.37789, 150.47821)) to RoutePoint(-23.3781, 150.5136),
+        )
+        airports.forEach { (airport, town) ->
+            val (id, state, terminal) = airport
+            assertEquals(id, listOf(id), ids(state, terminal, town))
+            assertEquals(id, emptyList<String>(), ids(state, town, town))
+        }
+    }
+
+    @Test
+    fun cairnsDomesticAlsoChargesDropOffButInternationalDoesNot() {
+        val cairns = RoutePoint(-16.9186, 145.7781)
+        assertEquals(listOf("cns-dom"), ids("QLD", cairns, RoutePoint(-16.87690, 145.75418)))
+        assertEquals(emptyList<String>(), ids("QLD", cairns, RoutePoint(-16.87269, 145.75695)))
+        assertEquals(listOf("rok"), ids("QLD", RoutePoint(-23.3781, 150.5136), RoutePoint(-23.37789, 150.47821)))
+    }
+
+    @Test
+    fun zonesOfDifferentFeesDoNotOverlap() {
+        val zones = fees.fees.flatMap { fee -> fee.zones.map { fee.id to it } }
+        for ((i, a) in zones.withIndex()) {
+            for (b in zones.drop(i + 1)) {
+                if (a.first == b.first) continue
+                val apart = distanceMetres(a.second.latitude, a.second.longitude, b.second.latitude, b.second.longitude)
+                assertTrue("${a.first} and ${b.first} overlap", apart > a.second.radiusMetres + b.second.radiusMetres)
+            }
         }
     }
 
