@@ -5,6 +5,7 @@ import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
 import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
+import au.taximeter.fare.fees.AirportFees
 import au.taximeter.fare.history.TripRecord
 import au.taximeter.fare.holidays.AustralianPublicHolidays
 import au.taximeter.fare.summary.Extra
@@ -98,6 +99,9 @@ class MeterController private constructor(private val application: Application) 
     /** Speaks trip start, trip end and toll progress to the driver (KAN-19). */
     private val voice = VoiceAnnouncer(application)
 
+    /** Airport fees found from where the trip started and ended (KAN-30). */
+    private val airportFees: AirportFees by lazy { AirportFees.bundled() }
+
     /** Finished trips kept on the phone (KAN-28). */
     private val history = TripHistoryStore.get(application)
 
@@ -149,7 +153,8 @@ class MeterController private constructor(private val application: Application) 
         // running and says "Calculating tolls" rather than reading the fare before the tolls are in.
         _ui.value = _ui.value.copy(
             reading = trip.reading(now()),
-            summary = TripSummary(completed),
+            // Airport fees go on as their own lines straight away (KAN-30); the driver can remove any.
+            summary = TripSummary(completed).withAirportFees(airportFees.forTrip(region.state, completed.route)),
             tollStatus = if (nswTolls != null) TollStatus.Checking else TollStatus.Off,
         )
         lookUpTolls(completed)
