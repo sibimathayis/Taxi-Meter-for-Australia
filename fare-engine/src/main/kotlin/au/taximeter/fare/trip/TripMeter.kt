@@ -3,6 +3,7 @@ package au.taximeter.fare.trip
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.FareMeter
+import au.taximeter.fare.Money
 import au.taximeter.fare.tariff.PublicHolidayCalendar
 import au.taximeter.fare.tariff.StateTariff
 import au.taximeter.fare.toll.RoutePoint
@@ -41,7 +42,16 @@ data class MeterReading(
      * tunnel. The distance is filled in when the signal comes back.
      */
     val gpsLost: Boolean = false,
-)
+    /** Government levies charged on every trip, such as the NSW levy. Not part of [fare]. */
+    val levies: List<Charge> = emptyList(),
+) {
+    /**
+     * What the passenger owes so far: the metered fare plus the levies, or null before the trip
+     * starts. This is the amount shown on the meter screen; the trip summary lists the levies as
+     * their own lines and its total starts from the same amount.
+     */
+    val total: Money? get() = fare?.let { f -> levies.fold(f.total) { sum, levy -> sum + levy.amount } }
+}
 
 /**
  * A finished trip, handed to the trip summary (KAN-8). It holds the metered fare and the state's
@@ -155,7 +165,7 @@ class TripMeter(
             waitingSeconds = meter.waitingTimeSeconds,
             meteredMillis = meteredMillis,
             route = route.toList(),
-            levies = tariff.levies.map { Charge(it.name, it.amount.toMoney()) },
+            levies = levies(),
             gpsGaps = gpsGaps,
             gapDistanceKm = gapMetres / 1000,
         )
@@ -211,8 +221,11 @@ class TripMeter(
             elapsedMillis = meteredMillis + running,
             gpsAccuracyMetres = lastAccuracy,
             gpsLost = state == TripState.RUNNING && anchorFix != null && nowMillis - anchorMillis >= gapMillis,
+            levies = if (meter != null) levies() else emptyList(),
         )
     }
+
+    private fun levies() = tariff.levies.map { Charge(it.name, it.amount.toMoney()) }
 
     private fun beginRunning(nowMillis: Long) {
         runningSince = nowMillis
