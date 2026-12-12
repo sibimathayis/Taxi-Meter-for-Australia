@@ -1,0 +1,92 @@
+{
+  "about": "Airport fees passed on to taxi passengers (KAN-30). A fee applies when the trip's first GPS position (pick-up) or, where 'dropOff' is true, its last position falls inside one of the fee's zones. Zones are circles around the terminals: centres are from Wikipedia (airport or airport-station coordinates), radii are generous so a pick-up anywhere at the terminal kerb counts. Amounts are what the airport or state government publishes; check them when airports change their charges (usually 1 July).",
+  "fees": [
+    {
+      "id": "syd",
+      "state": "NSW",
+      "airport": "Sydney Airport",
+      "amount": "5.45",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "T1 International", "latitude": -33.93406, "longitude": 151.16578, "radiusMetres": 450 },
+        { "name": "T2 and T3 Domestic", "latitude": -33.93365, "longitude": 151.18071, "radiusMetres": 550 }
+      ],
+      "source": "Sydney Airport Ground Transport Access Fee, $5.45 from 21 June 2023 (NSW Taxi Council notice, https://www.nswtaxi.org.au/post/sydney-airport-update-ground-transport-access-fee-system-price-adjustment). Passed on for metered trips from the T1 and T2/T3 ranks (IPART final report, May 2025). Drop-off is free. Not charged on top of the $60/$80 fixed fare to the CBD. Sydney Airport does not publish the current amount; check it. Checked 2026-12-12."
+    },
+    {
+      "id": "mel",
+      "state": "VIC",
+      "airport": "Melbourne Airport",
+      "amount": "5.26",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "T1 to T4", "latitude": -37.67333, "longitude": 144.84333, "radiusMetres": 1300 }
+      ],
+      "source": "Melbourne Airport taxi access fee $5.26 incl. GST from 1 July 2026, charged on leaving the taxi holding yard (https://www.melbourneairport.com.au/corporate/taxi-access). ESC maximum fares list the airport taxi rank fee as pass-through. Drop-off is free. Checked 2026-12-12."
+    },
+    {
+      "id": "bne",
+      "state": "QLD",
+      "airport": "Brisbane Airport",
+      "amount": "4.86",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "Domestic Terminal", "latitude": -27.3853, "longitude": 153.1185, "radiusMetres": 550 },
+        { "name": "International Terminal", "latitude": -27.4027, "longitude": 153.1088, "radiusMetres": 500 }
+      ],
+      "source": "Brisbane Airport: 'a fee of $4.86 added to any fares collected from the airport' (https://bne.com.au/passenger/to-and-from/transport-options). Checked 2026-12-12."
+    },
+    {
+      "id": "adl",
+      "state": "SA",
+      "airport": "Adelaide Airport",
+      "amount": "4.75",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "T1", "latitude": -34.94500, "longitude": 138.53056, "radiusMetres": 1300 }
+      ],
+      "source": "SA Government, Taxi fares and charges: Adelaide Airport Service Fee $4.75, pick up from T1 Airport Terminal Taxi Rank (https://www.sa.gov.au/topics/driving-and-transport/industry-services/taxi-and-passenger-transport/taxi-fares-and-charges). Checked 2026-12-12."
+    },
+    {
+      "id": "per",
+      "state": "WA",
+      "airport": "Perth Airport",
+      "amount": "4.70",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "T1 and T2", "latitude": -31.94403, "longitude": 115.97483, "radiusMetres": 700 },
+        { "name": "T3 and T4", "latitude": -31.92900, "longitude": 115.95200, "radiusMetres": 900 }
+      ],
+      "source": "Perth Airport: 'a $4.70 airport fee applies to all taxi and rideshare pick-ups at Perth Airport' (https://www.perthairport.com.au/to-and-from-the-airport/transport-options/taxis-and-rideshare). T3/T4 zone centre is approximate. Checked 2026-12-12."
+    },
+    {
+      "id": "cbr",
+      "state": "ACT",
+      "airport": "Canberra Airport",
+      "amount": "3.00",
+      "pickUp": true,
+      "dropOff": false,
+      "zones": [
+        { "name": "Terminal", "latitude": -35.30694, "longitude": 149.19500, "radiusMetres": 1100 }
+      ],
+      "source": "ACT Maximum Fares for Taxi Services Determination 2026 (No 1), DI2026-35: Airport Toll $3.00 for journeys starting at the Canberra Airport taxi rank; shared equally on multiple hirings. The $1.20 commissionaire surcharge applies only when a commissionaire is on duty, so it is added by hand (https://www.legislation.act.gov.au/di/2026-35/). Checked 2026-12-12."
+    },
+    {
+      "id": "hba",
+      "state": "TAS",
+      "airport": "Hobart Airport",
+      "amount": "2.90",
+      "pickUp": true,
+      "dropOff": true,
+      "zones": [
+        { "name": "Terminal", "latitude": -42.83667, "longitude": 147.51000, "radiusMetres": 1200 }
+      ],
+      "source": "Hobart Airport: $2.90 incl. GST per entry to the taxi rank and the passenger drop-off area (https://hobartairport.com.au/corporate/working-at-hba/commercial-vehicles/). The Taxi Fares Order 2025 cl 5(4) allows entry or exit fees incurred during the hire to be charged. Checked 2026-12-12."
+    }
+  ]
+}

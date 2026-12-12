@@ -1,12 +1,15 @@
 package au.taximeter.fare.summary
 
 import au.taximeter.fare.Money
+import au.taximeter.fare.fees.AirportFee
 import au.taximeter.fare.trip.CompletedTrip
 import java.math.BigDecimal
 
 /** Kinds of extra the driver can add by hand at the end of a trip. */
 enum class ExtraKind(val label: String) {
     TOLL("Toll"),
+    /** An airport's access fee passed on to the passenger, added automatically by location (KAN-30). */
+    AIRPORT_FEE("Airport fee"),
     BOOKING_FEE("Booking fee"),
     OTHER("Other"),
 }
@@ -62,6 +65,10 @@ data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyL
     val total: Money = meteredFare + leviesTotal + extrasTotal
 
     fun withExtra(extra: Extra): TripSummary = copy(extras = extras + extra)
+
+    /** Adds each airport fee as its own extra, for example "Airport fee (Sydney Airport)", so each can be removed. */
+    fun withAirportFees(fees: List<AirportFee>): TripSummary =
+        fees.fold(this) { s, fee -> s.withExtra(Extra(ExtraKind.AIRPORT_FEE, fee.amount.coerceAtMost(Extra.MAX_EXTRA), fee.airport)) }
 
     fun withoutExtra(index: Int): TripSummary = copy(extras = extras.filterIndexed { i, _ -> i != index })
 
