@@ -17,6 +17,7 @@ import au.taximeter.fare.toll.TollCalculator
 import au.taximeter.fare.toll.TollLookup
 import au.taximeter.fare.trip.CompletedTrip
 import au.taximeter.app.rates.TariffRepository
+import au.taximeter.app.voice.VoiceAnnouncer
 import au.taximeter.fare.trip.LocationFix
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripMeter
@@ -75,6 +76,19 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _ui = MutableStateFlow(MeterUiState(trip.reading(now()), gps.isGpsEnabled()))
     val ui: StateFlow<MeterUiState> = _ui.asStateFlow()
+
+    /** Speaks trip start, trip end and toll progress to the driver (KAN-19). */
+    private val voice = VoiceAnnouncer(application)
+
+    init {
+        viewModelScope.launch {
+            var before = _ui.value
+            _ui.collect { after ->
+                announcementsFor(before, after).forEach(voice::say)
+                before = after
+            }
+        }
+    }
 
     /** Starts the meter. The screen must have location permission before calling this. */
     fun start() {
@@ -201,6 +215,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         gps.stop()
+        voice.shutdown()
     }
 
     private companion object {
