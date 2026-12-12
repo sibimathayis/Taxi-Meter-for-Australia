@@ -5,6 +5,7 @@ import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
 import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
+import au.taximeter.fare.history.TripRecord
 import au.taximeter.fare.holidays.AustralianPublicHolidays
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
@@ -15,6 +16,7 @@ import au.taximeter.fare.toll.TollCharge
 import au.taximeter.fare.toll.TollCalculator
 import au.taximeter.fare.toll.TollLookup
 import au.taximeter.fare.trip.CompletedTrip
+import au.taximeter.app.history.TripHistoryStore
 import au.taximeter.app.rates.FareRegionStore
 import au.taximeter.app.rates.TariffRepository
 import au.taximeter.app.voice.VoiceAnnouncer
@@ -30,6 +32,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,12 +98,23 @@ class MeterController private constructor(private val application: Application) 
     /** Speaks trip start, trip end and toll progress to the driver (KAN-19). */
     private val voice = VoiceAnnouncer(application)
 
+    /** Finished trips kept on the phone (KAN-28). */
+    private val history = TripHistoryStore.get(application)
+
     init {
         scope.launch {
             var before = _ui.value
             _ui.collect { after ->
                 announcementsFor(before, after).forEach(voice::say)
                 before = after
+            }
+        }
+        // Save each finished trip to the history, and save it again whenever tolls or extras change,
+        // so the history always holds what the passenger was charged.
+        scope.launch {
+            _ui.map { it.summary }.distinctUntilChanged().filterNotNull().collect { summary ->
+                val record = TripRecord.from(summary, region.label)
+                withContext(Dispatchers.IO) { runCatching { history.save(record) } }
             }
         }
     }

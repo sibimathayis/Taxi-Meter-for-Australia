@@ -52,7 +52,12 @@ import au.taximeter.fare.trip.TripState
 
 /** The meter screen, wired to its [MeterViewModel], GPS and the location permission prompt. */
 @Composable
-fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, meterViewModel: MeterViewModel = viewModel()) {
+fun MeterRoute(
+    onOpenFareSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenHistory: () -> Unit = {},
+    meterViewModel: MeterViewModel = viewModel(),
+) {
     val viewModel = meterViewModel.meter
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -117,6 +122,7 @@ fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, me
             onStop = viewModel::stop,
             onNewTrip = viewModel::newTrip,
             onOpenFareSettings = onOpenFareSettings,
+            onOpenHistory = onOpenHistory,
             onOpenAppSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
@@ -150,6 +156,7 @@ fun MeterScreen(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenFareSettings: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     versionText: String = "",
     devPanel: @Composable () -> Unit = {},
 ) {
@@ -162,6 +169,7 @@ fun MeterScreen(
             Text(text = "Taxi Meter", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // Fares can only be changed between trips, never while the meter is running.
             if (reading.state == TripState.READY) {
+                TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("trip-history")) { Text("Trip history") }
                 TextButton(onClick = onOpenFareSettings, modifier = Modifier.testTag("fare-settings")) { Text("Fare settings") }
             }
         }

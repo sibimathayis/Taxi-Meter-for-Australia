@@ -147,6 +147,16 @@ The sums live in `fare-engine` (`au.taximeter.fare.summary.TripSummary`), so the
 on the JVM. Amounts are whole cents throughout. The summary is not saved: it is gone after New
 trip or if the app is closed.
 
+
+## Trip history
+
+Every finished trip is saved on the phone (KAN-28) in `files/trips.json`: start and end time, fare
+area, tariff, distance, metered time and the full fare breakdown, including levies, tolls and
+other extras. The record is saved when the driver presses Stop and saved again whenever tolls or
+extras change, so it always matches what the passenger was charged. No GPS route is kept, and
+nothing leaves the device. **Trip history** on the meter screen (between trips) lists trips
+newest first with the total; tap a trip for its breakdown or to delete it. The newest 1,000 trips
+are kept. The model is `fare-engine/.../history/TripRecord.kt`.
 ## Automatic tolls
 
 When the trip stops, the app sends the route it drove (the GPS fixes used while the meter was
