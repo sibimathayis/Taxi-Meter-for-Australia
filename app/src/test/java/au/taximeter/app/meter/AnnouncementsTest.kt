@@ -3,6 +3,8 @@ package au.taximeter.app.meter
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.Money
+import au.taximeter.fare.summary.Extra
+import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
 import au.taximeter.fare.toll.TollCharge
 import au.taximeter.fare.trip.CompletedTrip
@@ -42,29 +44,51 @@ class AnnouncementsTest {
     }
 
     @Test
-    fun stopAnnouncesFareThenTollCalculation() {
-        assertEquals(
-            listOf("Trip ended. The fare is 34 dollars and 85 cents.", "Calculating tolls."),
-            announcementsFor(running, checking),
-        )
+    fun stopAnnouncesTripEndAndTollCalculationWithoutFare() {
+        assertEquals(listOf("Trip ended.", "Calculating tolls."), announcementsFor(running, checking))
     }
 
     @Test
-    fun finishedLookupAnnouncesTollTotal() {
+    fun stopWithoutAutomaticTollsGivesFareStraightAway() {
+        val stopped = checking.copy(tollStatus = TollStatus.Off)
+        assertEquals(listOf("Trip ended.", "Total fare 34 dollars and 85 cents."), announcementsFor(running, stopped))
+    }
+
+    @Test
+    fun foundTollsAnnounceTollTotalThenFareOnceAdded() {
         val review = checking.copy(
             tollStatus = TollStatus.Review(
                 listOf(TollCharge(listOf("Harbour Tunnel"), Money(350)), TollCharge(listOf("M2"), Money(942))),
             ),
         )
-        assertEquals(listOf("Tolls calculated. Total tolls 12 dollars and 92 cents."), announcementsFor(checking, review))
+        assertEquals(listOf("Total tolls 12 dollars and 92 cents."), announcementsFor(checking, review))
+
+        val withTolls = TripSummary(trip)
+            .withExtra(Extra(ExtraKind.TOLL, Money(350), "Harbour Tunnel"))
+            .withExtra(Extra(ExtraKind.TOLL, Money(942), "M2"))
+        val added = review.copy(summary = withTolls, tollStatus = TollStatus.Added(listOf("Harbour Tunnel", "M2"), 2))
+        assertEquals(listOf("Total fare 47 dollars and 77 cents."), announcementsFor(review, added))
     }
 
     @Test
-    fun noTollsAndFailureAreAnnounced() {
+    fun skippedTollsAnnounceFareWithoutTolls() {
+        val review = checking.copy(tollStatus = TollStatus.Review(listOf(TollCharge(listOf("M2"), Money(942)))))
         assertEquals(
-            listOf("Tolls calculated. No tolls on this trip."),
+            listOf("Total fare 34 dollars and 85 cents."),
+            announcementsFor(review, review.copy(tollStatus = TollStatus.Skipped)),
+        )
+    }
+
+    @Test
+    fun noTollsAnnounceNoTollChargesThenFare() {
+        assertEquals(
+            listOf("No toll charges.", "Total fare 34 dollars and 85 cents."),
             announcementsFor(checking, checking.copy(tollStatus = TollStatus.NoTolls)),
         )
+    }
+
+    @Test
+    fun failedLookupAsksForTollsByHand() {
         assertEquals(
             listOf("Couldn't calculate tolls. Please add any tolls by hand."),
             announcementsFor(checking, checking.copy(tollStatus = TollStatus.Failed("no signal"))),
