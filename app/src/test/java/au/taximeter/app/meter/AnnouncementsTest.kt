@@ -3,9 +3,8 @@ package au.taximeter.app.meter
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.Money
-import au.taximeter.fare.summary.Extra
-import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
+import au.taximeter.fare.toll.TollCharge
 import au.taximeter.fare.trip.CompletedTrip
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripState
@@ -52,11 +51,12 @@ class AnnouncementsTest {
 
     @Test
     fun finishedLookupAnnouncesTollTotal() {
-        val summary = TripSummary(trip)
-            .withExtra(Extra(ExtraKind.TOLL, Money(350), "Harbour Tunnel"))
-            .withExtra(Extra(ExtraKind.TOLL, Money(942), "M2"))
-        val added = checking.copy(summary = summary, tollStatus = TollStatus.Added(listOf("Harbour Tunnel", "M2"), 2))
-        assertEquals(listOf("Tolls calculated. Total tolls 12 dollars and 92 cents."), announcementsFor(checking, added))
+        val review = checking.copy(
+            tollStatus = TollStatus.Review(
+                listOf(TollCharge(listOf("Harbour Tunnel"), Money(350)), TollCharge(listOf("M2"), Money(942))),
+            ),
+        )
+        assertEquals(listOf("Tolls calculated. Total tolls 12 dollars and 92 cents."), announcementsFor(checking, review))
     }
 
     @Test

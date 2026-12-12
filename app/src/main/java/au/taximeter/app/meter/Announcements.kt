@@ -1,7 +1,6 @@
 package au.taximeter.app.meter
 
 import au.taximeter.fare.Money
-import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.trip.TripState
 
 /**
@@ -24,12 +23,10 @@ fun announcementsFor(before: MeterUiState, after: MeterUiState): List<String> = 
 private fun tollAnnouncement(before: TollStatus, after: MeterUiState): String? = when (val status = after.tollStatus) {
     TollStatus.Checking -> "Calculating tolls."
     // Only speak when the lookup itself finished, not when the screen is reset for a new trip.
-    is TollStatus.Added -> if (before != TollStatus.Checking) null else {
-        val total = after.summary?.extras.orEmpty()
-            .filter { it.kind == ExtraKind.TOLL }
-            .fold(Money.ZERO) { sum, e -> sum + e.amount }
-        "Tolls calculated. Total tolls ${spokenMoney(total)}."
-    }
+    // The total is spoken when the review dialog opens; adding or skipping the tolls after that stays quiet.
+    is TollStatus.Review -> if (before != TollStatus.Checking) null else "Tolls calculated. Total tolls ${spokenMoney(status.total)}."
+    is TollStatus.Added -> null
+    TollStatus.Skipped -> null
     TollStatus.NoTolls -> if (before != TollStatus.Checking) null else "Tolls calculated. No tolls on this trip."
     is TollStatus.Failed -> if (before != TollStatus.Checking) null else "Couldn't calculate tolls. Please add any tolls by hand."
     TollStatus.Off -> null
