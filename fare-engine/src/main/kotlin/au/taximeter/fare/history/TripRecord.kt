@@ -20,7 +20,7 @@ data class RecordLine(val kind: LineKind, val label: String, val cents: Long, va
 /**
  * A finished trip as kept in the trip history (KAN-28): when and where it ran, and the fare
  * breakdown as the passenger was charged, including tolls and other extras. A snapshot: later
- * changes to the rates don't change it. Has no GPS route, so history stays small and private.
+ * changes to the rates don't change it. The GPS route is kept in its own file ([au.taximeter.fare.route.TripRoute]) so history stays small.
  */
 @Serializable
 data class TripRecord(

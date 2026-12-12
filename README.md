@@ -155,7 +155,7 @@ trip or if the app is closed.
 Every finished trip is saved on the phone (KAN-28) in `files/trips.json`: start and end time, fare
 area, tariff, distance, metered time and the full fare breakdown, including levies, tolls and
 other extras. The record is saved when the driver presses Stop and saved again whenever tolls or
-extras change, so it always matches what the passenger was charged. No GPS route is kept, and
+extras change, so it always matches what the passenger was charged. The route is kept separately (see Route map), and
 nothing leaves the device. **Trip history** on the meter screen (between trips) lists trips
 newest first with the total; tap a trip for its breakdown or to delete it. The newest 1,000 trips
 are kept. The model is `fare-engine/.../history/TripRecord.kt`.
@@ -174,6 +174,16 @@ photos in `files/receipts/`; deleting a trip deletes both.
 date and time, fare area, tariff, distance, every fare line and the calculated total, then what
 the driver charged and the difference. The receipt photo is attached when there is one. The text
 is built in `fare-engine/.../receipt/Receipt.kt`.
+
+## Route map
+
+The route of every trip is saved when it stops (KAN-35): each GPS position the meter used, with
+its time, in `files/routes/<trip id>.json` (model `fare-engine/.../route/TripRoute.kt`). **View
+route on map** on the trip summary, and **Route map** on each trip in Trip history, show it on an
+OpenStreetMap map (osmdroid, no API key; tiles are cached in the app's cache) with pick-up and
+drop-off pins. **Open in Google Maps** opens directions from pick-up to drop-off through up to 8
+points along the route, so Google's line is close to, but not exactly, the road taken. **Share
+GPX** sends the exact route as a GPX file for OsmAnd, Google Earth, Google My Maps and others.
 
 ## Automatic tolls
 

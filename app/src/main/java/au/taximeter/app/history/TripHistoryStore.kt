@@ -4,13 +4,16 @@ import android.content.Context
 import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.TripHistory
 import au.taximeter.fare.history.TripRecord
+import au.taximeter.fare.route.TripRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
- * Keeps finished trips on the phone (KAN-28), in `files/trips.json`. Nothing leaves the device.
+ * Keeps finished trips on the phone (KAN-28), in `files/trips.json`, with receipt photos in
+ * `files/receipts/` (KAN-34) and routes in `files/routes/` (KAN-35). Nothing leaves the device
+ * unless the passenger shares it.
  * One per app process; reads and writes are small and synchronised, and callers do them off the
  * main thread.
  */
@@ -34,7 +37,28 @@ class TripHistoryStore private constructor(context: Context) {
         val photo = load().notesFor(id).receiptPhoto
         write(load().withoutTrip(id))
         photo?.let { photoFile(it).delete() }
+        routeFile(id).delete()
     }
+
+    /** Saves the route of a finished trip (KAN-35), in `files/routes/<trip id>.json`. */
+    fun saveRoute(route: TripRoute) {
+        routeDir.mkdirs()
+        val file = routeFile(route.tripId)
+        val tmp = File(routeDir, "${file.name}.tmp")
+        tmp.writeText(route.toJson())
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
+    }
+
+    /** The saved route of trip [id], or null if none was saved (such as trips from before KAN-35). */
+    fun loadRoute(id: Long): TripRoute? =
+        routeFile(id).takeIf { it.exists() }?.let { f -> runCatching { f.readText() }.getOrNull()?.let(TripRoute::fromJson) }
+
+    private val routeDir = File(context.applicationContext.filesDir, "routes")
+
+    private fun routeFile(id: Long) = File(routeDir, "$id.json")
 
     /** Saves what the passenger recorded about trip [id] (KAN-34). A replaced receipt photo is deleted. */
     @Synchronized

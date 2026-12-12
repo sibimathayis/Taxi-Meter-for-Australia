@@ -4,6 +4,7 @@ import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.FareMeter
 import au.taximeter.fare.Money
+import au.taximeter.fare.route.TrackPoint
 import au.taximeter.fare.tariff.PublicHolidayCalendar
 import au.taximeter.fare.tariff.StateTariff
 import au.taximeter.fare.toll.RoutePoint
@@ -69,6 +70,8 @@ data class CompletedTrip(
     val meteredMillis: Long,
     /** GPS positions used while the meter was running, in order. Used to look up tolls. */
     val route: List<RoutePoint> = emptyList(),
+    /** The same positions with the time each was taken, for the route map (KAN-35). */
+    val track: List<TrackPoint> = emptyList(),
     /** Government levies charged on every trip, such as the NSW levy. Not part of [fare]. */
     val levies: List<Charge> = emptyList(),
     /** Times GPS was lost while moving (tunnels) and the distance was filled in afterwards. */
@@ -120,6 +123,8 @@ class TripMeter(
     private var runningSince = 0L
     private var lastAccuracy: Double? = null
     private val route = mutableListOf<RoutePoint>()
+    private val track = mutableListOf<TrackPoint>()
+    private var startMillis = 0L
 
     /** Where the passenger was picked up: the first GPS position of the trip, once there is one. */
     val pickUp: RoutePoint? get() = route.firstOrNull()
@@ -135,6 +140,7 @@ class TripMeter(
         check(state == TripState.READY) { "Trip already started" }
         meter = FareMeter(tariff, areaId, startedAt, holidays)
         this.startedAt = startedAt
+        startMillis = nowMillis
         state = TripState.RUNNING
         beginRunning(nowMillis)
     }
@@ -168,6 +174,7 @@ class TripMeter(
             waitingSeconds = meter.waitingTimeSeconds,
             meteredMillis = meteredMillis,
             route = route.toList(),
+            track = track.toList(),
             levies = levies(),
             gpsGaps = gpsGaps,
             gapDistanceKm = gapMetres / 1000,
@@ -191,7 +198,7 @@ class TripMeter(
             }
             anchorFix = fix
             lastAccuracy = fix.accuracyMetres
-            route.add(RoutePoint(fix.latitude, fix.longitude))
+            addToRoute(fix)
             return true
         }
         if (fix.elapsedMillis <= anchorMillis) return false // stale or duplicate fix
@@ -209,7 +216,7 @@ class TripMeter(
         anchorMillis = fix.elapsedMillis
         anchorFix = fix
         lastAccuracy = fix.accuracyMetres
-        route.add(RoutePoint(fix.latitude, fix.longitude))
+        addToRoute(fix)
         return true
     }
 
@@ -226,6 +233,11 @@ class TripMeter(
             gpsLost = state == TripState.RUNNING && anchorFix != null && nowMillis - anchorMillis >= gapMillis,
             levies = if (meter != null) levies() else emptyList(),
         )
+    }
+
+    private fun addToRoute(fix: LocationFix) {
+        route.add(RoutePoint(fix.latitude, fix.longitude))
+        track.add(TrackPoint(fix.latitude, fix.longitude, (fix.elapsedMillis - startMillis).coerceAtLeast(0)))
     }
 
     private fun levies() = tariff.levies.map { Charge(it.name, it.amount.toMoney()) }

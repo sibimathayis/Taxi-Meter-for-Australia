@@ -67,6 +67,8 @@ fun TripSummaryScreen(
     onUseFixedFare: (maxiTaxi: Boolean) -> Unit = {},
     /** Charges the meter instead of the fixed fare. */
     onUseMeteredFare: () -> Unit = {},
+    /** Opens the trip's route on a map (KAN-35), or null to hide the button. */
+    onViewRoute: (() -> Unit)? = null,
     /** The driver's receipt: what was charged, the taxi and a photo (KAN-34). */
     passengerSection: @Composable () -> Unit = {},
 ) {
@@ -170,6 +172,13 @@ fun TripSummaryScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        if (onViewRoute != null) {
+            OutlinedButton(
+                onClick = onViewRoute,
+                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("view-route"),
+            ) { Text("View route on map", style = MaterialTheme.typography.titleMedium) }
+            Spacer(Modifier.height(24.dp))
+        }
         passengerSection()
         Spacer(Modifier.height(24.dp))
         if (onShareReceipt != null) {

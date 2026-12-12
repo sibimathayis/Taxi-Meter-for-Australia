@@ -2,4 +2,6 @@
 <!-- Files the app hands to other apps: the camera writes receipt photos here, and shared trip records attach them (KAN-34). -->
 <paths>
     <files-path name="receipts" path="receipts/" />
+    <!-- Route GPX files written for sharing (KAN-35). -->
+    <cache-path name="shared" path="shared/" />
 </paths>
