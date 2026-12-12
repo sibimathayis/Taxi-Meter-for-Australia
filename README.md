@@ -195,6 +195,32 @@ paused, and drops an orange clock pin where each stretch of waiting began. Tap a
 it lasted, the clock times and about what it cost at the trip's waiting rate. Stretches under 15
 seconds get no pin but still count in the "Waiting time charged" total above the map.
 
+## Fare report for a complaint
+
+**Fare report for a complaint** on the trip summary, and **Report** on each trip in Trip history,
+open a dialog (KAN-37). It compares the fare charged with the app's fare, allowing the larger of
+$1.00 and 5% for the usual difference between GPS and a taxi meter (`report/FareReport.kt`
+`FareCheck`). The passenger can tick what happened (no meter, a set price, more than the meter
+showed, a high card surcharge, a long route) and add a note. **Share PDF** writes an A4 report
+(`app/.../report/FareReportPdf.kt`) with the charged and calculated fares, date, times, pick-up
+and destination (street address from the phone's geocoder when it has one, plus coordinates),
+distance, waiting time, taxi plate, company and driver, the fare breakdown, a sketch of the route
+with the waiting stops, how to lodge the complaint, and the receipt photo on the last page.
+
+The dialog also shows how to complain in the trip's state, with buttons to call, email or open the
+complaint page (`report/ComplaintChannels.kt`, checked 2026-12-12):
+
+| State | Where |
+| --- | --- |
+| NSW | [Taxi Fare Hotline](https://www.pointtopoint.nsw.gov.au/what-a-service-provider/find-a-service-provider/taxi-service-providers/taxi-fare-hotline/contact), 1800 500 410, online form takes 3 attachments of 5 MB |
+| VIC | [Safe Transport Victoria complaints form](https://safetransport.vic.gov.au/support/make-a-complaint/complaints/) |
+| QLD | Taxi company first, then [Transport and Main Roads](https://qld.gov.au/transport/public/operators/information-for-passengers/passenger-rights-and-fares/personalised-transport-complaints), 13 12 30 |
+| WA | Booking service first, then [On-demand Transport](https://transport.wa.gov.au/on-demand-transport/reporting-offences) by email |
+| SA | Booking service first, then [Accreditation and Licensing](https://www.sa.gov.au/topics/driving-and-transport/transport-industry-services/taxi-and-passenger-transport/enquiries,-feedback-and-complaints) by email |
+| TAS | Taxi company first, then [Service Tasmania](https://www.transport.tas.gov.au/public_transport/taxis_and_ride_sourcing/making_a_complaint) |
+| ACT | Booking service first, then [Access Canberra](https://www.accesscanberra.act.gov.au/driving-transport-and-parking/ride-share-taxis-and-hire-car/taxi-service-accreditation), 13 22 81 |
+| NT | Operator first, then the [CPV complaint form](https://nt.gov.au/driving/industry/commercial-passenger-vehicles/operating-or-owning-a-commercial-passenger-vehicle/complaints-and-codes-of-conduct) by email |
+
 ## Automatic tolls
 
 When the trip stops, the app sends the route it drove (the GPS fixes used while the meter was

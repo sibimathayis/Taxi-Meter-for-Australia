@@ -56,6 +56,8 @@ import au.taximeter.app.history.TripHistoryStore
 import au.taximeter.fare.Money
 import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.receipt.Receipt
+import au.taximeter.fare.report.FareCheck
+import au.taximeter.fare.report.Verdict
 import au.taximeter.fare.summary.parseDollars
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -225,10 +227,14 @@ fun PassengerNotesSection(tripId: Long, calculated: Money, modifier: Modifier = 
     }
 }
 
-/** "Charged by driver $45.00" and how that compares with the fare this app worked out. */
+/**
+ * "Charged by driver $45.00" and how that compares with the fare this app worked out. Red only when
+ * it is more than the usual difference between GPS and a taxi meter (KAN-37).
+ */
 @Composable
 fun ChargedComparison(charged: Money, calculated: Money) {
-    val over = charged > calculated
+    val check = FareCheck(calculated, charged)
+    val over = check.verdict == Verdict.OVERCHARGED
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Text("Charged by driver", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text(charged.toString(), fontWeight = FontWeight.Bold, modifier = Modifier.testTag("charged-amount"))
@@ -238,6 +244,15 @@ fun ChargedComparison(charged: Money, calculated: Money) {
         color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.testTag("charged-difference"),
+    )
+    Text(
+        when (check.verdict) {
+            Verdict.OVERCHARGED -> "That's more than GPS differences explain. Use Fare report to complain."
+            Verdict.AS_EXPECTED -> "Within the usual difference between GPS and a taxi meter (up to ${check.tolerance})."
+            else -> ""
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
