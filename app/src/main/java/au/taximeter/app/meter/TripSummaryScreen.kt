@@ -56,6 +56,8 @@ fun TripSummaryScreen(
     onRemoveExtra: (index: Int) -> Unit,
     onNewTrip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Shares a receipt for this trip (KAN-29), or null to hide the button. */
+    onShareReceipt: (() -> Unit)? = null,
     /** A line about the automatic toll lookup, such as "Checking tolls…", or null to show nothing. */
     tollNote: String? = null,
 ) {
@@ -122,6 +124,13 @@ fun TripSummaryScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        if (onShareReceipt != null) {
+            OutlinedButton(
+                onClick = onShareReceipt,
+                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("share-receipt"),
+            ) { Text("Share receipt", style = MaterialTheme.typography.titleMedium) }
+            Spacer(Modifier.height(12.dp))
+        }
         Button(onClick = onNewTrip, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Text("New trip", style = MaterialTheme.typography.titleLarge)
         }

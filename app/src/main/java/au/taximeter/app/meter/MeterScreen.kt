@@ -43,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
+import au.taximeter.app.receipt.shareReceipt
+import au.taximeter.fare.history.TripRecord
 import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
@@ -96,6 +98,7 @@ fun MeterRoute(
             onRemoveExtra = viewModel::removeExtra,
             onNewTrip = viewModel::newTrip,
             modifier = modifier,
+            onShareReceipt = { shareReceipt(context, TripRecord.from(summary, ui.regionLabel)) },
         )
         TollDialogs(
             status = ui.tollStatus,
