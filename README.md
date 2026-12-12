@@ -112,7 +112,15 @@ The trip lives in `MeterController`, one per app process, so it also survives th
 recreated. Start asks for notification permission on Android 13+; if the driver declines, the meter
 still runs in the background without the notification text.
 
-Not yet handled: public holiday dates, and choosing a fare area other than NSW Urban.
+**Night, peak and public holiday rates (KAN-26).** The rate is chosen automatically from the time
+the trip starts, in Sydney time: night rate 10pm to 6am, the peak time hiring charge on Friday,
+Saturday and the night before a public holiday, and (Country) the holiday rate on Sundays and
+public holidays. NSW public holidays come from `fare-engine/.../holidays/NswPublicHolidays.kt`,
+which works them out for any year from the Public Holidays Act 2010 (Easter, King's Birthday,
+weekend substitutes and so on) plus one-off declared days such as the extra Anzac Day Monday in
+2026 and 2027. Local regional holidays and the August Bank Holiday are not included.
+
+Not yet handled: choosing a fare area other than NSW Urban.
 
 ## Trip summary
 
