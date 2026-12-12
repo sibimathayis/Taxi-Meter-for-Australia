@@ -19,8 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import au.taximeter.app.history.TripHistoryRoute
-import au.taximeter.app.receipt.ReceiptDetailsDialog
-import au.taximeter.app.receipt.ReceiptDetailsStore
+import au.taximeter.app.history.TripHistoryStore
+import au.taximeter.app.receipt.PassengerNotesSection
+import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.app.receipt.shareReceipt
 import au.taximeter.app.meter.MeterRoute
 import au.taximeter.app.rates.FareSettingsRoute
@@ -55,29 +56,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Trip history with a Share receipt button on each trip and the receipt details editor (KAN-29). */
+/** Trip history with each trip's driver's receipt (KAN-34) and a Share trip button (KAN-29). */
 @Composable
 private fun HistoryWithReceipts(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val store = remember { ReceiptDetailsStore(context) }
-    var editDetails by rememberSaveable { mutableStateOf(false) }
+    val store = remember { TripHistoryStore.get(context) }
     TripHistoryRoute(
         onClose = onClose,
         modifier = modifier,
         tripActions = { trip ->
-            TextButton(onClick = { shareReceipt(context, trip) }, modifier = Modifier.testTag("share-receipt")) {
-                Text("Share receipt")
-            }
+            TextButton(
+                onClick = { shareReceipt(context, trip, store.history.value?.notesFor(trip.id) ?: PassengerNotes()) },
+                modifier = Modifier.testTag("share-receipt"),
+            ) { Text("Share trip") }
         },
-        headerActions = {
-            TextButton(onClick = { editDetails = true }, modifier = Modifier.testTag("receipt-details")) { Text("Receipt details") }
-        },
+        tripDetails = { trip -> PassengerNotesSection(tripId = trip.id, calculated = trip.total) },
     )
-    if (editDetails) {
-        ReceiptDetailsDialog(
-            initial = store.details,
-            onSave = { store.details = it; editDetails = false },
-            onDismiss = { editDetails = false },
-        )
-    }
 }

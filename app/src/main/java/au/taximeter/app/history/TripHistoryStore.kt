@@ -1,6 +1,7 @@
 package au.taximeter.app.history
 
 import android.content.Context
+import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.TripHistory
 import au.taximeter.fare.history.TripRecord
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +28,30 @@ class TripHistoryStore private constructor(context: Context) {
     @Synchronized
     fun save(record: TripRecord) = write(load().withTrip(record))
 
+    /** Deletes trip [id], its notes and its receipt photo. */
     @Synchronized
-    fun delete(id: Long) = write(load().withoutTrip(id))
+    fun delete(id: Long) {
+        val photo = load().notesFor(id).receiptPhoto
+        write(load().withoutTrip(id))
+        photo?.let { photoFile(it).delete() }
+    }
+
+    /** Saves what the passenger recorded about trip [id] (KAN-34). A replaced receipt photo is deleted. */
+    @Synchronized
+    fun saveNotes(id: Long, notes: PassengerNotes) {
+        val oldPhoto = load().notesFor(id).receiptPhoto
+        write(load().withNotes(id, notes))
+        if (oldPhoto != null && oldPhoto != notes.receiptPhoto) photoFile(oldPhoto).delete()
+    }
+
+    /** Changes what the passenger recorded about trip [id], starting from what is saved now. */
+    @Synchronized
+    fun updateNotes(id: Long, change: (PassengerNotes) -> PassengerNotes) = saveNotes(id, change(load().notesFor(id)))
+
+    /** Where receipt photos are kept: `files/receipts/`. */
+    val photoDir: File = File(context.applicationContext.filesDir, "receipts")
+
+    fun photoFile(name: String): File = File(photoDir, name)
 
     private fun read(): TripHistory =
         if (file.exists()) TripHistory.fromJson(runCatching { file.readText() }.getOrDefault("")) else TripHistory()

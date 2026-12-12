@@ -37,6 +37,7 @@ import au.taximeter.app.meter.formatKm
 import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Money
 import au.taximeter.fare.history.LineKind
+import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.RecordLine
 import au.taximeter.fare.history.TripRecord
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +66,9 @@ fun TripHistoryRoute(
     modifier: Modifier = Modifier,
     /** Extra actions for an opened trip, such as sharing a receipt. */
     tripActions: @Composable (TripRecord) -> Unit = {},
-    /** Extra buttons next to Done, such as Receipt details. */
+    /** Extra content for an opened trip, such as the driver's receipt (KAN-34). */
+    tripDetails: @Composable (TripRecord) -> Unit = {},
+    /** Extra buttons next to Done. */
     headerActions: @Composable () -> Unit = {},
     viewModel: TripHistoryViewModel = viewModel(),
 ) {
@@ -73,9 +76,11 @@ fun TripHistoryRoute(
     BackHandler(onBack = onClose)
     TripHistoryScreen(
         trips = history?.trips,
+        notes = history?.notes.orEmpty(),
         onDelete = viewModel::delete,
         onClose = onClose,
         tripActions = tripActions,
+        tripDetails = tripDetails,
         headerActions = headerActions,
         modifier = modifier,
     )
@@ -88,7 +93,10 @@ fun TripHistoryScreen(
     onDelete: (id: Long) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the passenger recorded about each trip, by trip id. */
+    notes: Map<Long, PassengerNotes> = emptyMap(),
     tripActions: @Composable (TripRecord) -> Unit = {},
+    tripDetails: @Composable (TripRecord) -> Unit = {},
     headerActions: @Composable () -> Unit = {},
 ) {
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -119,10 +127,12 @@ fun TripHistoryScreen(
                     items(trips, key = { it.id }) { trip ->
                         TripCard(
                             trip = trip,
+                            charged = notes[trip.id]?.charged,
                             open = trip.id == openId,
                             onClick = { openId = if (openId == trip.id) null else trip.id },
                             onDelete = { confirmDelete = trip.id },
                             actions = { tripActions(trip) },
+                            details = { tripDetails(trip) },
                         )
                     }
                 }
@@ -142,7 +152,15 @@ fun TripHistoryScreen(
 }
 
 @Composable
-private fun TripCard(trip: TripRecord, open: Boolean, onClick: () -> Unit, onDelete: () -> Unit, actions: @Composable () -> Unit) {
+private fun TripCard(
+    trip: TripRecord,
+    charged: Money?,
+    open: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    actions: @Composable () -> Unit,
+    details: @Composable () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("trip:${trip.id}")) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +172,18 @@ private fun TripCard(trip: TripRecord, open: Boolean, onClick: () -> Unit, onDel
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(trip.total.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(trip.total.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    // What the driver charged, in red when it is more than this app worked out (KAN-34).
+                    if (charged != null) {
+                        Text(
+                            "charged $charged",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (charged > trip.total) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("charged:${trip.id}"),
+                        )
+                    }
+                }
             }
             if (open) {
                 Text(trip.tariff, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
@@ -164,6 +193,8 @@ private fun TripCard(trip: TripRecord, open: Boolean, onClick: () -> Unit, onDel
                 if (trip.extraLines.isNotEmpty()) LineList(trip.extraLines)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 AmountRow("Total", trip.total, bold = true)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                details()
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     actions()
                     TextButton(onClick = onDelete, modifier = Modifier.testTag("delete")) { Text("Delete") }

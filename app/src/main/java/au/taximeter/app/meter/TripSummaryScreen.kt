@@ -67,6 +67,8 @@ fun TripSummaryScreen(
     onUseFixedFare: (maxiTaxi: Boolean) -> Unit = {},
     /** Charges the meter instead of the fixed fare. */
     onUseMeteredFare: () -> Unit = {},
+    /** The driver's receipt: what was charged, the taxi and a photo (KAN-34). */
+    passengerSection: @Composable () -> Unit = {},
 ) {
     val trip = summary.trip
     Column(
@@ -168,11 +170,13 @@ fun TripSummaryScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        passengerSection()
+        Spacer(Modifier.height(24.dp))
         if (onShareReceipt != null) {
             OutlinedButton(
                 onClick = onShareReceipt,
                 modifier = Modifier.fillMaxWidth().height(56.dp).testTag("share-receipt"),
-            ) { Text("Share receipt", style = MaterialTheme.typography.titleMedium) }
+            ) { Text("Share trip", style = MaterialTheme.typography.titleMedium) }
             Spacer(Modifier.height(12.dp))
         }
         Button(onClick = onNewTrip, modifier = Modifier.fillMaxWidth().height(64.dp)) {

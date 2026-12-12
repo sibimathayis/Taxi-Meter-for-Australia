@@ -73,21 +73,38 @@ data class TripRecord(
 }
 
 /**
- * The saved trips, newest first, at most [MAX_TRIPS] of them. Immutable; [withTrip] returns a new
- * history. Stored as JSON by the app.
+ * The saved trips, newest first, at most [MAX_TRIPS] of them, and what the passenger recorded about
+ * each ([notes], by trip id). Immutable; [withTrip] returns a new history. Stored as JSON by the app.
+ *
+ * Notes are kept apart from the trips because the meter saves a trip again each time its tolls or
+ * extras change, and that must not wipe what the passenger typed in.
  */
 @Serializable
-data class TripHistory(val trips: List<TripRecord> = emptyList()) {
+data class TripHistory(
+    val trips: List<TripRecord> = emptyList(),
+    val notes: Map<Long, PassengerNotes> = emptyMap(),
+) {
     /** Adds [record], or replaces the saved trip with the same id (for example after a toll is added). */
-    fun withTrip(record: TripRecord): TripHistory =
-        TripHistory((listOf(record) + trips.filter { it.id != record.id }).sortedByDescending { it.id }.take(MAX_TRIPS))
+    fun withTrip(record: TripRecord): TripHistory {
+        val kept = (listOf(record) + trips.filter { it.id != record.id }).sortedByDescending { it.id }.take(MAX_TRIPS)
+        val keptIds = kept.mapTo(HashSet()) { it.id }
+        val dropped = (trips.map { it.id } + record.id).filterNot { it in keptIds }.toSet()
+        return TripHistory(kept, notes - dropped)
+    }
 
-    fun withoutTrip(id: Long): TripHistory = TripHistory(trips.filter { it.id != id })
+    fun withoutTrip(id: Long): TripHistory = TripHistory(trips.filter { it.id != id }, notes - id)
+
+    /** What the passenger recorded about trip [id]; empty notes if nothing yet. */
+    fun notesFor(id: Long): PassengerNotes = notes[id] ?: PassengerNotes()
+
+    /** Sets the passenger's notes for trip [id]. Works before the trip itself is saved, too. */
+    fun withNotes(id: Long, value: PassengerNotes): TripHistory =
+        copy(notes = if (value.isEmpty) notes - id else notes + (id to value))
 
     fun toJson(): String = json.encodeToString(serializer(), this)
 
     companion object {
-        /** Oldest trips are dropped past this, so the file stays small. About a month of full-time work. */
+        /** Oldest trips are dropped past this, so the file stays small. */
         const val MAX_TRIPS = 1000
 
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
