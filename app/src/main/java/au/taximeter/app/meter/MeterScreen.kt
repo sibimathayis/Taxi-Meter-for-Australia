@@ -99,6 +99,9 @@ fun MeterRoute(
             onNewTrip = viewModel::newTrip,
             modifier = modifier,
             onShareReceipt = { shareReceipt(context, TripRecord.from(summary, ui.regionLabel)) },
+            fixedFare = ui.fixedFare,
+            onUseFixedFare = viewModel::useFixedFare,
+            onUseMeteredFare = viewModel::useMeteredFare,
         )
         TollDialogs(
             status = ui.tollStatus,
@@ -192,6 +195,15 @@ fun MeterScreen(
             modifier = Modifier.testTag("fare"),
         )
         reading.fare?.let { Text(rateText(it, reading.levies), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("rate")) }
+        // Picked up at the airport: the fixed fare must be shown while the trip runs (KAN-32).
+        state.fixedFare?.takeIf { reading.state == TripState.RUNNING || reading.state == TripState.PAUSED }?.let {
+            Text(
+                text = "${it.name}: ${it.standard} (maxi-taxi ${it.maxi}) if the trip ends in the CBD",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp).testTag("fixed-fare-offer"),
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

@@ -158,7 +158,8 @@ private fun TripCard(trip: TripRecord, open: Boolean, onClick: () -> Unit, onDel
             }
             if (open) {
                 Text(trip.tariff, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-                LineList(trip.meteredLines)
+                if (trip.fixedFareLines.isNotEmpty()) LineList(trip.fixedFareLines)
+                if (trip.meteredLines.isNotEmpty()) LineList(trip.meteredLines)
                 if (trip.levyLines.isNotEmpty()) LineList(trip.levyLines)
                 if (trip.extraLines.isNotEmpty()) LineList(trip.extraLines)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
