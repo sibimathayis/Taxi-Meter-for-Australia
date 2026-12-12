@@ -46,6 +46,7 @@ import au.taximeter.app.dev.DevTools
 import au.taximeter.app.history.TripHistoryStore
 import au.taximeter.app.receipt.PassengerNotesSection
 import au.taximeter.app.receipt.shareReceipt
+import au.taximeter.app.report.FareReportDialog
 import au.taximeter.fare.history.PassengerNotes
 import au.taximeter.fare.history.TripRecord
 import au.taximeter.app.ui.theme.TaxiMeterTheme
@@ -95,6 +96,7 @@ fun MeterRoute(
     KeepScreenOn(ui.reading.state == TripState.RUNNING || ui.reading.state == TripState.PAUSED)
 
     val summary = ui.summary
+    var showReport by rememberSaveable { mutableStateOf(false) }
     if (summary != null) {
         TripSummaryScreen(
             summary = summary,
@@ -109,6 +111,7 @@ fun MeterRoute(
                 shareReceipt(context, record, notes)
             },
             onViewRoute = { onOpenRoute(summary.trip.startedAt.toEpochMilli()) },
+            onFareReport = { showReport = true },
             passengerSection = {
                 PassengerNotesSection(tripId = summary.trip.startedAt.toEpochMilli(), calculated = summary.total)
             },
@@ -116,6 +119,9 @@ fun MeterRoute(
             onUseFixedFare = viewModel::useFixedFare,
             onUseMeteredFare = viewModel::useMeteredFare,
         )
+        if (showReport) {
+            FareReportDialog(trip = TripRecord.from(summary, ui.regionLabel), onDismiss = { showReport = false })
+        }
         TollDialogs(
             status = ui.tollStatus,
             onAddTolls = viewModel::addReviewedTolls,

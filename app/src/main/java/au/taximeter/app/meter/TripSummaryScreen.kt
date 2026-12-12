@@ -69,6 +69,8 @@ fun TripSummaryScreen(
     onUseMeteredFare: () -> Unit = {},
     /** Opens the trip's route on a map (KAN-35), or null to hide the button. */
     onViewRoute: (() -> Unit)? = null,
+    /** Opens the fare report for a complaint (KAN-37), or null to hide the button. */
+    onFareReport: (() -> Unit)? = null,
     /** The driver's receipt: what was charged, the taxi and a photo (KAN-34). */
     passengerSection: @Composable () -> Unit = {},
 ) {
@@ -181,6 +183,13 @@ fun TripSummaryScreen(
         }
         passengerSection()
         Spacer(Modifier.height(24.dp))
+        if (onFareReport != null) {
+            OutlinedButton(
+                onClick = onFareReport,
+                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("fare-report"),
+            ) { Text("Fare report for a complaint", style = MaterialTheme.typography.titleMedium) }
+            Spacer(Modifier.height(12.dp))
+        }
         if (onShareReceipt != null) {
             OutlinedButton(
                 onClick = onShareReceipt,
