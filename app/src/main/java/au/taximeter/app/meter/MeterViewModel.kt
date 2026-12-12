@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Everything the meter screen shows. */
 data class MeterUiState(
@@ -130,7 +132,11 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     private fun lookUpTolls(completed: CompletedTrip) {
         val tolls = tolls ?: return
         tollJob = viewModelScope.launch {
+            val shownAt = TimeSource.Monotonic.markNow()
             val result = withContext(Dispatchers.IO) { tolls.lookup(completed.route, completed.startedAt) }
+            // Keep "Calculating tolls" up for a minimum time even when the lookup is quick, so the dialog
+            // stays on screen while "Trip ended. Calculating tolls." is spoken (KAN-23).
+            delay(MIN_CALCULATING_TOLLS - shownAt.elapsedNow())
             val summary = _ui.value.summary
             if (summary?.trip !== completed) return@launch // driver already started a new trip
             _ui.value = when (result) {
@@ -229,5 +235,7 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
         const val STATE = "NSW"
         const val AREA = "urban"
         const val TICK_MILLIS = 250L
+        /** Shortest time the "Calculating tolls" dialog shows after Stop. */
+        val MIN_CALCULATING_TOLLS = 5.seconds
     }
 }
