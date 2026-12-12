@@ -87,6 +87,11 @@ fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, vi
             onNewTrip = viewModel::newTrip,
             modifier = modifier,
         )
+        TollDialogs(
+            status = ui.tollStatus,
+            onAddTolls = viewModel::addReviewedTolls,
+            onSkipTolls = viewModel::skipTolls,
+        )
     } else {
         MeterScreen(
             state = ui,

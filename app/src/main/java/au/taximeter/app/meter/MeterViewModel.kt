@@ -12,6 +12,7 @@ import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
 import au.taximeter.fare.tariff.TariffLoader
 import au.taximeter.fare.toll.TfnswTollCalculator
+import au.taximeter.fare.toll.TollCharge
 import au.taximeter.fare.toll.TollCalculator
 import au.taximeter.fare.toll.TollLookup
 import au.taximeter.fare.trip.CompletedTrip
@@ -44,7 +45,15 @@ data class MeterUiState(
 sealed interface TollStatus {
     /** No API key, so tolls are added by hand. */
     data object Off : TollStatus
+    /** Looking up tolls; a "Calculating tolls" dialog is showing. */
     data object Checking : TollStatus
+    /** Tolls found but not yet added: the driver is reviewing them in a dialog. */
+    data class Review(val tolls: List<TollCharge>) : TollStatus {
+        /** All the tolls together, as shown in the dialog. */
+        val total: Money get() = tolls.fold(Money.ZERO) { sum, t -> sum + t.amount }
+    }
+    /** The driver chose not to add the found tolls, or skipped the lookup. */
+    data object Skipped : TollStatus
     data class Added(val roads: List<String>, val count: Int = 1) : TollStatus
     data object NoTolls : TollStatus
     data class Failed(val reason: String) : TollStatus
@@ -109,8 +118,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Looks up tolls for the driven route and adds each one as its own toll extra. The driver can
-     * remove any of them and type a different amount, since TfNSW gives the price as an estimate.
+     * Looks up tolls for the driven route and puts them up for the driver to review. Nothing is added to the
+     * total until the driver confirms; after that they can still remove any one, since TfNSW gives estimates.
      */
     private fun lookUpTolls(completed: CompletedTrip) {
         val tolls = tolls ?: return
@@ -120,17 +129,32 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
             val summary = _ui.value.summary
             if (summary?.trip !== completed) return@launch // driver already started a new trip
             _ui.value = when (result) {
-                is TollLookup.Found -> _ui.value.copy(
-                    // One extra per toll, so the driver can remove any single toll that's wrong.
-                    summary = result.tolls.fold(summary) { s, toll ->
-                        s.withExtra(Extra(ExtraKind.TOLL, toll.amount.coerceAtMost(Extra.MAX_EXTRA), toll.name))
-                    },
-                    tollStatus = TollStatus.Added(result.roads, result.tolls.size),
-                )
+                // Shown to the driver first; added only once they confirm (see addReviewedTolls).
+                is TollLookup.Found -> _ui.value.copy(tollStatus = TollStatus.Review(result.tolls))
                 TollLookup.NoTolls -> _ui.value.copy(tollStatus = TollStatus.NoTolls)
                 is TollLookup.Failed -> _ui.value.copy(tollStatus = TollStatus.Failed(result.reason))
             }
         }
+    }
+
+    /** Adds the tolls the driver reviewed, one extra per toll, so any single wrong toll can be removed. */
+    fun addReviewedTolls() {
+        val review = _ui.value.tollStatus as? TollStatus.Review ?: return
+        val summary = _ui.value.summary ?: return
+        _ui.value = _ui.value.copy(
+            summary = review.tolls.fold(summary) { s, toll ->
+                s.withExtra(Extra(ExtraKind.TOLL, toll.amount.coerceAtMost(Extra.MAX_EXTRA), toll.name))
+            },
+            tollStatus = TollStatus.Added(review.tolls.flatMap { it.roads }.distinct(), review.tolls.size),
+        )
+    }
+
+    /** Leaves the tolls off: skips a lookup still running, or declines the tolls being reviewed. */
+    fun skipTolls() {
+        val status = _ui.value.tollStatus
+        if (status != TollStatus.Checking && status !is TollStatus.Review) return
+        tollJob?.cancel()
+        _ui.value = _ui.value.copy(tollStatus = TollStatus.Skipped)
     }
 
     /** Adds an extra, such as a toll, to the finished trip. */
