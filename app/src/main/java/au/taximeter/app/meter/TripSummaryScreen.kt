@@ -191,6 +191,8 @@ fun TollStatus.message(): String? = when (this) {
         } else {
             "Toll added automatically from the route (TfNSW estimate). Remove it if it's wrong."
         }
+    is TollStatus.Review -> "Tolls found. Check them before they're added."
+    TollStatus.Skipped -> "Tolls not added. Add any toll by hand."
     TollStatus.NoTolls -> "No toll roads found on this trip."
     is TollStatus.Failed -> "Couldn't work out tolls: $reason. Add any toll by hand."
 }
