@@ -44,7 +44,7 @@ sealed interface TollStatus {
     /** No API key, so tolls are added by hand. */
     data object Off : TollStatus
     data object Checking : TollStatus
-    data class Added(val roads: List<String>) : TollStatus
+    data class Added(val roads: List<String>, val count: Int = 1) : TollStatus
     data object NoTolls : TollStatus
     data class Failed(val reason: String) : TollStatus
 }
@@ -95,8 +95,8 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Looks up tolls for the driven route and adds them as a toll extra. The driver can remove it
-     * and type a different amount, since TfNSW gives the price as an estimate.
+     * Looks up tolls for the driven route and adds each one as its own toll extra. The driver can
+     * remove any of them and type a different amount, since TfNSW gives the price as an estimate.
      */
     private fun lookUpTolls(completed: CompletedTrip) {
         val tolls = tolls ?: return
@@ -107,10 +107,11 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
             if (summary?.trip !== completed) return@launch // driver already started a new trip
             _ui.value = when (result) {
                 is TollLookup.Found -> _ui.value.copy(
-                    summary = summary.withExtra(
-                        Extra(ExtraKind.TOLL, result.amount.coerceAtMost(Extra.MAX_EXTRA), result.roads.joinToString(", ")),
-                    ),
-                    tollStatus = TollStatus.Added(result.roads),
+                    // One extra per toll, so the driver can remove any single toll that's wrong.
+                    summary = result.tolls.fold(summary) { s, toll ->
+                        s.withExtra(Extra(ExtraKind.TOLL, toll.amount.coerceAtMost(Extra.MAX_EXTRA), toll.name))
+                    },
+                    tollStatus = TollStatus.Added(result.roads, result.tolls.size),
                 )
                 TollLookup.NoTolls -> _ui.value.copy(tollStatus = TollStatus.NoTolls)
                 is TollLookup.Failed -> _ui.value.copy(tollStatus = TollStatus.Failed(result.reason))

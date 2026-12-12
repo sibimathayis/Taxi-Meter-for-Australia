@@ -185,7 +185,12 @@ private fun AddExtra(onAddExtra: (ExtraKind, Money, String) -> Unit) {
 fun TollStatus.message(): String? = when (this) {
     TollStatus.Off -> null
     TollStatus.Checking -> "Checking tolls for this trip…"
-    is TollStatus.Added -> "Toll added automatically from the route (TfNSW estimate). Remove it if it's wrong."
+    is TollStatus.Added ->
+        if (count > 1) {
+            "$count tolls added automatically from the route (TfNSW estimate). Remove any that are wrong."
+        } else {
+            "Toll added automatically from the route (TfNSW estimate). Remove it if it's wrong."
+        }
     TollStatus.NoTolls -> "No toll roads found on this trip."
     is TollStatus.Failed -> "Couldn't work out tolls: $reason. Add any toll by hand."
 }

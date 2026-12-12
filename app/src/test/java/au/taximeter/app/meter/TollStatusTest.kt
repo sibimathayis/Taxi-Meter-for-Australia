@@ -17,4 +17,12 @@ class TollStatusTest {
             TollStatus.Failed("no signal").message(),
         )
     }
+
+    @Test
+    fun severalTollsAskDriverToRemoveAnyWrongOne() {
+        assertEquals(
+            "2 tolls added automatically from the route (TfNSW estimate). Remove any that are wrong.",
+            TollStatus.Added(listOf("Lane Cove Tunnel", "M2 Motorway"), 2).message(),
+        )
+    }
 }

@@ -11,14 +11,30 @@ import java.time.temporal.ChronoUnit
 
 /** The outcome of looking up the tolls for a finished trip. */
 sealed interface TollLookup {
-    /** Tolls were charged on the route. [roads] names the toll roads, for example "Lane Cove Tunnel". */
-    data class Found(val amount: Money, val roads: List<String>) : TollLookup
+    /** Tolls were charged on the route, one entry for each toll, so the driver can remove any one of them. */
+    data class Found(val tolls: List<TollCharge>) : TollLookup {
+        init {
+            require(tolls.isNotEmpty()) { "Found needs at least one toll" }
+        }
+
+        /** All tolls together. */
+        val amount: Money get() = tolls.fold(Money.ZERO) { sum, t -> sum + t.amount }
+
+        /** The toll roads used, for example "Lane Cove Tunnel". */
+        val roads: List<String> get() = tolls.flatMap { it.roads }.distinct()
+    }
 
     /** The route was matched and used no toll roads. */
     data object NoTolls : TollLookup
 
     /** The lookup could not give a reliable answer; the driver should add any toll by hand. */
     data class Failed(val reason: String) : TollLookup
+}
+
+/** One toll charged on the trip: the toll road (or roads, for a combined charge) and its price. */
+data class TollCharge(val roads: List<String>, val amount: Money) {
+    /** What the summary shows, for example "Lane Cove Tunnel". */
+    val name: String get() = roads.joinToString(", ").ifBlank { "Toll road" }
 }
 
 /** Works out the tolls a trip incurred from the route the taxi drove. */
@@ -119,12 +135,25 @@ class TfnswTollCalculator(
         // breaks the fares order.
         val cents = match.minChargeInCents
         if (cents <= 0 || match.tollsCharged.isEmpty()) return Attempt.Done(TollLookup.NoTolls)
-        val roads = match.tollsCharged
-            .flatMap { toll -> toll.gantryVisits.map { it.gantry?.motorwayName } }
-            .filterNotNull()
-            .distinct()
-        return Attempt.Done(TollLookup.Found(Money(cents), roads))
+        return Attempt.Done(TollLookup.Found(splitTolls(match, cents)))
     }
+
+    /**
+     * One [TollCharge] per toll the API charged, skipping $0 ones such as the northbound Harbour
+     * Tunnel. If the separate prices don't add up to the trip's total (the API's own total wins),
+     * the tolls are given as one combined charge so the fare is never wrong.
+     */
+    private fun splitTolls(match: Match, totalCents: Long): List<TollCharge> {
+        val separate = match.tollsCharged
+            .map { toll -> TollCharge(toll.roadNames(), Money(toll.minChargeInCents)) }
+            .filter { it.amount > Money.ZERO }
+        if (separate.isNotEmpty() && separate.sumOf { it.amount.cents } == totalCents) return separate
+        val allRoads = match.tollsCharged.flatMap { it.roadNames() }.distinct()
+        return listOf(TollCharge(allRoads, Money(totalCents)))
+    }
+
+    private fun TollCharged.roadNames(): List<String> =
+        gantryVisits.mapNotNull { it.gantry?.motorwayName?.takeIf(String::isNotBlank) }.distinct()
 
     companion object {
         const val MATCH_URL = "https://api.transport.nsw.gov.au/v2/roads/toll_calc/match"
@@ -164,7 +193,10 @@ internal data class Match(
 )
 
 @Serializable
-internal data class TollCharged(val gantryVisits: List<GantryVisit> = emptyList())
+internal data class TollCharged(
+    val minChargeInCents: Long = 0,
+    val gantryVisits: List<GantryVisit> = emptyList(),
+)
 
 @Serializable
 internal data class GantryVisit(val gantry: Gantry? = null)
