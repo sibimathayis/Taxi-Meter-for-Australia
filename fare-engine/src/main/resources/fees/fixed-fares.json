@@ -1,0 +1,52 @@
+{
+  "about": "Fixed fares that replace the metered fare (KAN-32). A fixed fare applies when the trip is picked up in the zones of the airport fee named by 'pickUpAt' and dropped off inside 'dropOffArea', on a date from 'validFrom' up to but not including 'validUntil' (local time). The area is a polygon of [latitude, longitude] points; points within 'edgeMetres' of its edge count as inside, because both sides of the boundary roads are included.",
+  "fixedFares": [
+    {
+      "id": "syd-cbd",
+      "state": "NSW",
+      "name": "Sydney Airport fixed fare",
+      "pickUpAt": "syd",
+      "standard": "60.00",
+      "maxi": "80.00",
+      "validFrom": "2025-11-03",
+      "validUntil": "2027-05-03",
+      "timeZone": "Australia/Sydney",
+      "edgeMetres": 40,
+      "dropOffArea": [
+        [-33.87330, 151.19600],
+        [-33.87320, 151.19700],
+        [-33.86940, 151.19790],
+        [-33.86700, 151.19850],
+        [-33.86400, 151.20050],
+        [-33.85800, 151.20100],
+        [-33.85450, 151.20350],
+        [-33.85300, 151.20850],
+        [-33.85650, 151.21250],
+        [-33.85550, 151.21550],
+        [-33.85900, 151.21850],
+        [-33.85950, 151.22280],
+        [-33.86500, 151.22150],
+        [-33.86880, 151.21890],
+        [-33.86920, 151.22000],
+        [-33.86950, 151.21820],
+        [-33.87180, 151.21600],
+        [-33.87350, 151.21555],
+        [-33.87420, 151.21540],
+        [-33.87370, 151.21258],
+        [-33.87700, 151.21205],
+        [-33.87767, 151.21170],
+        [-33.87844, 151.21095],
+        [-33.88000, 151.20900],
+        [-33.88350, 151.20830],
+        [-33.88556, 151.20716],
+        [-33.88624, 151.20681],
+        [-33.88466, 151.20541],
+        [-33.88400, 151.20430],
+        [-33.88416, 151.20347],
+        [-33.88350, 151.20150],
+        [-33.87712, 151.19821]
+      ],
+      "source": "Point to Point Transport Commissioner, Sydney Airport fixed fare trial (https://www.pointtopoint.nsw.gov.au/safety-and-compliance/fixed-fare-trial): from 3 November 2025 for 18 months, one-way single unbroken taxi trips from the T1 and T2/T3 ranks to the CBD trial area cost $60 (standard and wheelchair accessible taxis) or $80 (maxi-taxi for 5+ passengers or on request). Includes all taxes, fees, levies and road tolls; only a card surcharge and a cleaning fee may be added. Area: City of Sydney bounded by Pyrmont Bay, the harbour, Royal Botanic Gardens, Lincoln Crescent, Cowper Wharf Roadway, Sir John Young Crescent, Riley, William, College Streets, Wentworth Avenue, Elizabeth, Chalmers Streets, Devonshire Street Tunnel, Lee, Regent, Harris, Allen and Murray Streets (both sides included). Polygon traced from OpenStreetMap street positions. Checked 2026-12-12."
+    }
+  ]
+}

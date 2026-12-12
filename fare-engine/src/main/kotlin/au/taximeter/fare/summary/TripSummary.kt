@@ -2,6 +2,7 @@ package au.taximeter.fare.summary
 
 import au.taximeter.fare.Money
 import au.taximeter.fare.fees.AirportFee
+import au.taximeter.fare.fees.FixedFare
 import au.taximeter.fare.trip.CompletedTrip
 import java.math.BigDecimal
 
@@ -30,6 +31,15 @@ data class Extra(val kind: ExtraKind, val amount: Money, val note: String = "") 
     }
 }
 
+/**
+ * A fixed fare charged instead of the meter, such as $60 from Sydney Airport to the CBD (KAN-32). It includes
+ * tolls, airport fees and levies.
+ */
+data class FixedFareCharge(val name: String, val amount: Money, val maxiTaxi: Boolean = false) {
+    /** What the summary and receipt show, for example "Sydney Airport fixed fare (maxi-taxi)". */
+    val label: String get() = if (maxiTaxi) "$name (maxi-taxi)" else name
+}
+
 /** One line of the fare breakdown, with an optional detail such as "3.20 km". */
 data class SummaryLine(val label: String, val amount: Money, val detail: String? = null)
 
@@ -37,7 +47,12 @@ data class SummaryLine(val label: String, val amount: Money, val detail: String?
  * The fare breakdown shown when a trip ends: the metered fare from the meter, the state's
  * government levies, plus extras the driver adds by hand. Immutable: adding or removing an extra returns a new summary.
  */
-data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyList()) {
+data class TripSummary(
+    val trip: CompletedTrip,
+    val extras: List<Extra> = emptyList(),
+    /** Set when the trip is charged a fixed fare instead of the meter (KAN-32). */
+    val fixedFare: FixedFareCharge? = null,
+) {
 
     /** The tariff the trip was charged at, for example "Urban, night rate". */
     val tariff: String = "${trip.areaName}, ${trip.fare.distanceRateId} rate"
@@ -61,8 +76,25 @@ data class TripSummary(val trip: CompletedTrip, val extras: List<Extra> = emptyL
 
     val extrasTotal: Money = extras.fold(Money.ZERO) { sum, e -> sum + e.amount }
 
-    /** What the passenger pays. */
-    val total: Money = meteredFare + leviesTotal + extrasTotal
+    /** The fixed fare as a line, or null when the trip is charged on the meter. */
+    val fixedFareLine: SummaryLine? = fixedFare?.let { SummaryLine(it.label, it.amount) }
+
+    /**
+     * What the passenger pays. A fixed fare replaces the metered fare and levies; only extras the driver
+     * adds (such as a cleaning fee) go on top.
+     */
+    val total: Money = (fixedFare?.amount ?: (meteredFare + leviesTotal)) + extrasTotal
+
+    /**
+     * Charges [fare] instead of the meter. Tolls and airport fees come off, since the fixed fare includes them.
+     */
+    fun withFixedFare(fare: FixedFare, maxiTaxi: Boolean = false): TripSummary = copy(
+        fixedFare = FixedFareCharge(fare.name, fare.amount(maxiTaxi), maxiTaxi),
+        extras = extras.filter { it.kind != ExtraKind.TOLL && it.kind != ExtraKind.AIRPORT_FEE },
+    )
+
+    /** Goes back to the metered fare. */
+    fun withoutFixedFare(): TripSummary = copy(fixedFare = null)
 
     fun withExtra(extra: Extra): TripSummary = copy(extras = extras + extra)
 

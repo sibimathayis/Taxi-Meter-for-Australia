@@ -46,6 +46,7 @@ data class Receipt(val subject: String, val text: String) {
                 appendLine("Tariff: ${trip.tariff}")
                 appendLine("Distance: ${String.format(Locale.ROOT, "%.2f km", trip.distanceKm)}")
                 appendLine()
+                trip.fixedFareLines.forEach { appendLine(line(it)) }
                 trip.meteredLines.forEach { appendLine(line(it)) }
                 trip.levyLines.forEach { appendLine(line(it)) }
                 trip.extraLines.forEach { appendLine(line(it)) }

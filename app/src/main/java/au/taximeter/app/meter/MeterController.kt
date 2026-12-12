@@ -6,6 +6,8 @@ import au.taximeter.app.dev.DevTools
 import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
 import au.taximeter.fare.fees.AirportFees
+import au.taximeter.fare.fees.FixedFare
+import au.taximeter.fare.fees.FixedFares
 import au.taximeter.fare.history.TripRecord
 import au.taximeter.fare.holidays.AustralianPublicHolidays
 import au.taximeter.fare.summary.Extra
@@ -52,6 +54,12 @@ data class MeterUiState(
     val tollStatus: TollStatus = TollStatus.Off,
     /** The state and fare area being charged, for example `NSW · Urban` (KAN-27). */
     val regionLabel: String = "",
+    /**
+     * A fixed fare this trip can be charged (KAN-32): during the trip, the one it gets if it ends in the fare's
+     * area, so the meter can show it; after Stop, the one that applies, kept even if the driver switches back to
+     * the meter so they can switch again.
+     */
+    val fixedFare: FixedFare? = null,
 )
 
 /** Progress of the automatic toll lookup for a finished trip. */
@@ -102,6 +110,9 @@ class MeterController private constructor(private val application: Application) 
     /** Airport fees found from where the trip started and ended (KAN-30). */
     private val airportFees: AirportFees by lazy { AirportFees.bundled() }
 
+    /** Fixed fares such as Sydney Airport to the CBD (KAN-32). */
+    private val fixedFares: FixedFares by lazy { FixedFares.bundled(airportFees) }
+
     /** Finished trips kept on the phone (KAN-28). */
     private val history = TripHistoryStore.get(application)
 
@@ -127,7 +138,7 @@ class MeterController private constructor(private val application: Application) 
     fun start() {
         // Pick up any fare changes made in Fare settings since this trip meter was made.
         trip = newTripMeter()
-        _ui.value = _ui.value.copy(regionLabel = region.label)
+        _ui.value = _ui.value.copy(regionLabel = region.label, fixedFare = null)
         gps.onTripStarted()
         trip.start(gps.clock.instant(), now())
         startGpsAndTicker()
@@ -149,12 +160,51 @@ class MeterController private constructor(private val application: Application) 
         val completed = trip.stop(gps.clock.instant(), now())
         stopGpsAndTicker()
         MeterService.stop(application)
+        val fixed = fixedFares.forTrip(region.state, completed.route, completed.startedAt)
+        if (fixed != null) {
+            // A fixed fare includes tolls, airport fees and levies, so there is nothing to look up (KAN-32).
+            _ui.value = _ui.value.copy(
+                reading = trip.reading(now()),
+                summary = TripSummary(completed).withFixedFare(fixed),
+                tollStatus = TollStatus.Off,
+                fixedFare = fixed,
+            )
+            return
+        }
         // Trip end and the start of the toll lookup go out as one update, so the voice sees the lookup
         // running and says "Calculating tolls" rather than reading the fare before the tolls are in.
         _ui.value = _ui.value.copy(
             reading = trip.reading(now()),
-            // Airport fees go on as their own lines straight away (KAN-30); the driver can remove any.
-            summary = TripSummary(completed).withAirportFees(airportFees.forTrip(region.state, completed.route)),
+            summary = meteredSummary(completed),
+            tollStatus = if (nswTolls != null) TollStatus.Checking else TollStatus.Off,
+            fixedFare = null,
+        )
+        lookUpTolls(completed)
+    }
+
+    /** The metered summary, with airport fees as their own lines straight away (KAN-30); the driver can remove any. */
+    private fun meteredSummary(completed: CompletedTrip) =
+        TripSummary(completed).withAirportFees(airportFees.forTrip(region.state, completed.route))
+
+    /** Charges the fixed fare, at the maxi-taxi price if [maxiTaxi], in place of the meter (KAN-32). */
+    fun useFixedFare(maxiTaxi: Boolean) {
+        val fixed = _ui.value.fixedFare ?: return
+        val summary = _ui.value.summary ?: return
+        tollJob?.cancel()
+        _ui.value = _ui.value.copy(summary = summary.withFixedFare(fixed, maxiTaxi), tollStatus = TollStatus.Off)
+    }
+
+    /**
+     * Charges the meter instead of the fixed fare, for example when the passenger made a stop on the way:
+     * the airport fee goes back on and tolls are looked up as for any trip.
+     */
+    fun useMeteredFare() {
+        val summary = _ui.value.summary ?: return
+        if (summary.fixedFare == null) return
+        val completed = summary.trip
+        val extras = summary.extras.fold(meteredSummary(completed)) { s, e -> s.withExtra(e) }
+        _ui.value = _ui.value.copy(
+            summary = extras,
             tollStatus = if (nswTolls != null) TollStatus.Checking else TollStatus.Off,
         )
         lookUpTolls(completed)
@@ -234,7 +284,14 @@ class MeterController private constructor(private val application: Application) 
     }
 
     private fun onFix(fix: LocationFix) {
-        if (trip.onLocation(fix)) publish()
+        if (trip.onLocation(fix)) {
+            // Once the pick-up point is known, show any fixed fare the trip could get (KAN-32).
+            if (_ui.value.fixedFare == null && trip.pickUp != null && trip.state == TripState.RUNNING) {
+                val offered = fixedFares.offeredFrom(region.state, trip.pickUp!!, gps.clock.instant())
+                if (offered != null) _ui.value = _ui.value.copy(fixedFare = offered)
+            }
+            publish()
+        }
     }
 
     private fun startGpsAndTicker() {

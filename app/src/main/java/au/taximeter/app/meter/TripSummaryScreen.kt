@@ -37,6 +37,7 @@ import au.taximeter.app.ui.theme.TaxiMeterTheme
 import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.Money
+import au.taximeter.fare.fees.FixedFare
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.SummaryLine
@@ -60,6 +61,12 @@ fun TripSummaryScreen(
     onShareReceipt: (() -> Unit)? = null,
     /** A line about the automatic toll lookup, such as "Checking tolls…", or null to show nothing. */
     tollNote: String? = null,
+    /** A fixed fare this trip qualifies for (KAN-32), or null. */
+    fixedFare: FixedFare? = null,
+    /** Charges the fixed fare, at the maxi-taxi price if true. */
+    onUseFixedFare: (maxiTaxi: Boolean) -> Unit = {},
+    /** Charges the meter instead of the fixed fare. */
+    onUseMeteredFare: () -> Unit = {},
 ) {
     val trip = summary.trip
     Column(
@@ -80,12 +87,49 @@ fun TripSummaryScreen(
             )
         }
 
+        val charged = summary.fixedFare
+        if (charged != null) {
+            Spacer(Modifier.height(16.dp))
+            AmountRow(charged.label, charged.amount, bold = true, tag = "fixed-fare")
+            Text(
+                "Includes tolls, the airport fee and government levies.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (fixedFare != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !charged.maxiTaxi,
+                        onClick = { onUseFixedFare(false) },
+                        label = { Text("Standard ${fixedFare.standard}") },
+                    )
+                    FilterChip(
+                        selected = charged.maxiTaxi,
+                        onClick = { onUseFixedFare(true) },
+                        label = { Text("Maxi-taxi ${fixedFare.maxi}") },
+                        modifier = Modifier.testTag("fixed-fare-maxi"),
+                    )
+                }
+            }
+            TextButton(onClick = onUseMeteredFare, modifier = Modifier.testTag("use-metered")) {
+                Text("Charge the metered fare instead")
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Meter reading (not charged)", style = MaterialTheme.typography.titleSmall)
+        } else if (fixedFare != null) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { onUseFixedFare(false) },
+                modifier = Modifier.fillMaxWidth().testTag("use-fixed"),
+            ) { Text("Charge ${fixedFare.name} ${fixedFare.standard} instead") }
+        }
+
         Spacer(Modifier.height(16.dp))
         summary.meteredLines.forEach { LineRow(it) }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         AmountRow("Metered fare", summary.meteredFare, bold = true, tag = "metered")
 
-        if (summary.levyLines.isNotEmpty()) {
+        if (charged == null && summary.levyLines.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             summary.levyLines.forEachIndexed { index, line ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

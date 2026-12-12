@@ -120,6 +120,9 @@ class TripMeter(
     private var runningSince = 0L
     private var lastAccuracy: Double? = null
     private val route = mutableListOf<RoutePoint>()
+
+    /** Where the passenger was picked up: the first GPS position of the trip, once there is one. */
+    val pickUp: RoutePoint? get() = route.firstOrNull()
     private var gpsGaps = 0
     private var gapMetres = 0.0
 

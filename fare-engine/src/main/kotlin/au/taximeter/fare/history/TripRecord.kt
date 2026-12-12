@@ -9,7 +9,7 @@ import java.time.Instant
 
 /** Which part of the fare a line belongs to. */
 @Serializable
-enum class LineKind { METERED, LEVY, EXTRA }
+enum class LineKind { METERED, LEVY, EXTRA, FIXED_FARE }
 
 /** One line of a saved trip's fare, such as "Flagfall $5.17" or "Toll (Harbour Tunnel) $4.50". */
 @Serializable
@@ -45,6 +45,8 @@ data class TripRecord(
     val meteredLines: List<RecordLine> get() = lines.filter { it.kind == LineKind.METERED }
     val levyLines: List<RecordLine> get() = lines.filter { it.kind == LineKind.LEVY }
     val extraLines: List<RecordLine> get() = lines.filter { it.kind == LineKind.EXTRA }
+    /** The fixed fare charged instead of the meter, if any (KAN-32). */
+    val fixedFareLines: List<RecordLine> get() = lines.filter { it.kind == LineKind.FIXED_FARE }
 
     companion object {
         /** A record of [summary] as it stands now. Saving it again after a change replaces the old one. */
@@ -59,8 +61,11 @@ data class TripRecord(
                 tariff = summary.tariff,
                 distanceKm = trip.distanceKm,
                 meteredMillis = trip.meteredMillis,
-                lines = summary.meteredLines.toRecordLines(LineKind.METERED) + summary.levyLines.toRecordLines(LineKind.LEVY) +
-                    summary.extraLines.toRecordLines(LineKind.EXTRA),
+                // A fixed fare replaces the metered fare and levies, so only what the passenger was charged is kept.
+                lines = (
+                    summary.fixedFareLine?.let { listOf(it).toRecordLines(LineKind.FIXED_FARE) }
+                        ?: (summary.meteredLines.toRecordLines(LineKind.METERED) + summary.levyLines.toRecordLines(LineKind.LEVY))
+                    ) + summary.extraLines.toRecordLines(LineKind.EXTRA),
                 totalCents = summary.total.cents,
             )
         }
