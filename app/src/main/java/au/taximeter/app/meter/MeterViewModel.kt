@@ -113,7 +113,13 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
     fun stop() {
         val completed = trip.stop(gps.clock.instant(), now())
         stopGpsAndTicker()
-        _ui.value = _ui.value.copy(reading = trip.reading(now()), summary = TripSummary(completed))
+        // Trip end and the start of the toll lookup go out as one update, so the voice sees the lookup
+        // running and says "Calculating tolls" rather than reading the fare before the tolls are in.
+        _ui.value = _ui.value.copy(
+            reading = trip.reading(now()),
+            summary = TripSummary(completed),
+            tollStatus = if (tolls != null) TollStatus.Checking else TollStatus.Off,
+        )
         lookUpTolls(completed)
     }
 
@@ -123,7 +129,6 @@ class MeterViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun lookUpTolls(completed: CompletedTrip) {
         val tolls = tolls ?: return
-        _ui.value = _ui.value.copy(tollStatus = TollStatus.Checking)
         tollJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { tolls.lookup(completed.route, completed.startedAt) }
             val summary = _ui.value.summary
