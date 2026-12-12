@@ -7,12 +7,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import au.taximeter.app.history.TripHistoryRoute
+import au.taximeter.app.receipt.ReceiptDetailsDialog
+import au.taximeter.app.receipt.ReceiptDetailsStore
+import au.taximeter.app.receipt.shareReceipt
 import au.taximeter.app.meter.MeterRoute
 import au.taximeter.app.rates.FareSettingsRoute
 import au.taximeter.app.ui.theme.TaxiMeterTheme
@@ -33,7 +42,7 @@ class MainActivity : ComponentActivity() {
                     val inner = Modifier.padding(innerPadding)
                     when (screen) {
                         SCREEN_FARE_SETTINGS -> FareSettingsRoute(onClose = { screen = SCREEN_METER }, modifier = inner)
-                        SCREEN_HISTORY -> TripHistoryRoute(onClose = { screen = SCREEN_METER }, modifier = inner)
+                        SCREEN_HISTORY -> HistoryWithReceipts(onClose = { screen = SCREEN_METER }, modifier = inner)
                         else -> MeterRoute(
                             onOpenFareSettings = { screen = SCREEN_FARE_SETTINGS },
                             onOpenHistory = { screen = SCREEN_HISTORY },
@@ -43,5 +52,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Trip history with a Share receipt button on each trip and the receipt details editor (KAN-29). */
+@Composable
+private fun HistoryWithReceipts(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val store = remember { ReceiptDetailsStore(context) }
+    var editDetails by rememberSaveable { mutableStateOf(false) }
+    TripHistoryRoute(
+        onClose = onClose,
+        modifier = modifier,
+        tripActions = { trip ->
+            TextButton(onClick = { shareReceipt(context, trip) }, modifier = Modifier.testTag("share-receipt")) {
+                Text("Share receipt")
+            }
+        },
+        headerActions = {
+            TextButton(onClick = { editDetails = true }, modifier = Modifier.testTag("receipt-details")) { Text("Receipt details") }
+        },
+    )
+    if (editDetails) {
+        ReceiptDetailsDialog(
+            initial = store.details,
+            onSave = { store.details = it; editDetails = false },
+            onDismiss = { editDetails = false },
+        )
     }
 }

@@ -157,6 +157,16 @@ extras change, so it always matches what the passenger was charged. No GPS route
 nothing leaves the device. **Trip history** on the meter screen (between trips) lists trips
 newest first with the total; tap a trip for its breakdown or to delete it. The newest 1,000 trips
 are kept. The model is `fare-engine/.../history/TripRecord.kt`.
+
+## Receipts
+
+**Share receipt** on the trip summary, and on each trip in Trip history, opens the Android share
+sheet with a plain-text receipt (KAN-29): date and time, fare area, tariff, distance, every fare
+line (flagfall, distance, waiting, levies, tolls and extras) and the total, so the driver can email
+it, text it or send it with any app. **Receipt details** in Trip history sets the business name,
+ABN, taxi plate and driver printed at the top. With an ABN the receipt is headed "Tax invoice" and
+shows the GST included (one eleventh of the total). The text is built in
+`fare-engine/.../receipt/Receipt.kt`.
 ## Automatic tolls
 
 When the trip stops, the app sends the route it drove (the GPS fixes used while the meter was

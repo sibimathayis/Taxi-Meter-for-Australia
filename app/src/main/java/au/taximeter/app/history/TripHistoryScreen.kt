@@ -65,6 +65,8 @@ fun TripHistoryRoute(
     modifier: Modifier = Modifier,
     /** Extra actions for an opened trip, such as sharing a receipt. */
     tripActions: @Composable (TripRecord) -> Unit = {},
+    /** Extra buttons next to Done, such as Receipt details. */
+    headerActions: @Composable () -> Unit = {},
     viewModel: TripHistoryViewModel = viewModel(),
 ) {
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -74,6 +76,7 @@ fun TripHistoryRoute(
         onDelete = viewModel::delete,
         onClose = onClose,
         tripActions = tripActions,
+        headerActions = headerActions,
         modifier = modifier,
     )
 }
@@ -86,6 +89,7 @@ fun TripHistoryScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     tripActions: @Composable (TripRecord) -> Unit = {},
+    headerActions: @Composable () -> Unit = {},
 ) {
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -93,6 +97,7 @@ fun TripHistoryScreen(
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Trip history", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            headerActions()
             TextButton(onClick = onClose, modifier = Modifier.testTag("close")) { Text("Done") }
         }
         when {
