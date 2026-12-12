@@ -31,10 +31,13 @@ data class SimState(
  * Debug builds only. Stands in for GPS: passes real GPS fixes through, or plays a test route
  * loaded from a KML/KMZ file instead. Either way, [setDropGps] cuts the signal, as in a tunnel.
  *
- * With a route loaded, the meter runs on a simulated clock that can go 1x, 5x or 20x real time, so
- * a 25 minute route replays in a bit over a minute and still gives the fare it would at 1x. The
- * route starts when the trip starts, keeps going while the meter is paused (the car still moves),
- * and the car parks at the last point when it ends. All calls are on the main thread.
+ * With a route loaded, the meter runs on a simulated clock that can go 1x, 5x, 20x or 60x real
+ * time, so a 25 minute route replays in under half a minute and still gives the fare it would at
+ * 1x: fixes carry route-time stamps one second apart at every speed. The route starts when the
+ * trip starts, keeps going while the meter is paused (the car still moves), and the car parks at
+ * the last point when it ends. On arrival the clock drops back to 1x, so the time it takes to press
+ * Stop is charged as it would be in a real cab rather than 60 times over. All calls are on the main
+ * thread.
  */
 class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
     private val simClock = SimClock()
@@ -43,6 +46,9 @@ class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
     private var routeStart = 0L
     private var nextFixAt = 0L
     private var onFix: ((LocationFix) -> Unit)? = null
+
+    /** The speed picked on the panel; each trip starts at it, though arrival drops to 1x. */
+    private var chosenSpeed = 1
 
     private val _state = MutableStateFlow(SimState())
     val state: StateFlow<SimState> = _state.asStateFlow()
@@ -59,6 +65,7 @@ class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
         val r = RouteReplay(route)
         replay = r
         simClock.reset()
+        chosenSpeed = 1
         routeStart = simClock.elapsedMillis()
         _state.update {
             SimState(route = route, lengthMetres = r.lengthMetres, durationMillis = r.durationMillis, dropGps = it.dropGps)
@@ -70,12 +77,18 @@ class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
         stopReplay()
         replay = null
         simClock.reset()
+        chosenSpeed = 1
         _state.update { SimState(dropGps = it.dropGps) }
     }
 
-    /** Plays the route [factor] times faster than real time (1, 5 or 20). Only with a route. */
+    /** Plays the route [factor] times faster than real time (1, 5, 20 or 60). Only with a route. */
     fun setSpeedUp(factor: Int) {
         if (replay == null) return
+        chosenSpeed = factor
+        applySpeed(factor)
+    }
+
+    private fun applySpeed(factor: Int) {
         simClock.setSpeed(factor)
         _state.update { it.copy(speedUp = factor) }
     }
@@ -86,8 +99,10 @@ class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
     }
 
     override fun onTripStarted() {
-        // Each trip drives the route from the start.
+        // Each trip drives the route from the start, at the speed picked on the panel.
+        if (replay != null) applySpeed(chosenSpeed)
         routeStart = simClock.elapsedMillis()
+        replay?.let { simClock.realTimeFrom = routeStart + it.durationMillis }
         nextFixAt = routeStart
         _state.update { it.copy(progressMillis = 0) }
     }
@@ -127,6 +142,9 @@ class SimulatedGps(private val real: GpsLocationSource) : LocationSource {
                 nextFixAt += FIX_INTERVAL_MILLIS
             }
             val progress = now - routeStart
+            // Parked at the end: the clock is already back to real time (see SimClock.realTimeFrom),
+            // so show 1x on the panel too.
+            if (progress >= r.durationMillis && _state.value.speedUp != 1) applySpeed(1)
             _state.update { it.copy(progressMillis = progress, inTunnel = r.inTunnel(progress)) }
             handler.postDelayed(this, TICK_MILLIS)
         }
@@ -148,6 +166,13 @@ private class SimClock : MeterClock {
     private var wallAtSimBase = 0L
     private var speed = 1
 
+    /**
+     * Clock time at which a sped-up clock falls back to real time by itself: the end of the route.
+     * Done in the clock rather than on a tick, because at 60x a tick that runs 100 ms late would
+     * already have charged 6 s of extra waiting.
+     */
+    var realTimeFrom = Long.MAX_VALUE
+
     init {
         reset()
     }
@@ -157,6 +182,7 @@ private class SimClock : MeterClock {
         simBase = realBase
         wallAtSimBase = System.currentTimeMillis()
         speed = 1
+        realTimeFrom = Long.MAX_VALUE
     }
 
     fun setSpeed(factor: Int) {
@@ -167,7 +193,13 @@ private class SimClock : MeterClock {
         speed = factor
     }
 
-    override fun elapsedMillis(): Long = simBase + (SystemClock.elapsedRealtime() - realBase) * speed
+    override fun elapsedMillis(): Long {
+        val real = SystemClock.elapsedRealtime() - realBase
+        val sim = simBase + real * speed
+        if (speed == 1 || simBase >= realTimeFrom || sim <= realTimeFrom) return sim
+        // Sped up until realTimeFrom, real time after it.
+        return realTimeFrom + (real - (realTimeFrom - simBase) / speed)
+    }
 
     override fun instant(): Instant = Instant.ofEpochMilli(wallAtSimBase + (elapsedMillis() - simBase))
 }
