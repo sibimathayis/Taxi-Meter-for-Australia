@@ -38,12 +38,47 @@ class TfnswTollCalculatorTest {
     fun findsTollAndRoad() {
         val http = FakePost(200 to laneCove)
         val result = TfnswTollCalculator("key123", http).lookup(route, departure)
-        assertEquals(TollLookup.Found(Money(343), listOf("Lane Cove Tunnel")), result)
+        assertEquals(TollLookup.Found(listOf(TollCharge(listOf("Lane Cove Tunnel"), Money(343)))), result)
         assertEquals("apikey key123", http.headers.single()["Authorization"])
         val body = http.bodies.single()
         assertTrue(body, body.contains("\"departureTime\":\"2026-12-01T08:30:00Z\""))
         assertTrue(body, body.contains("\"vehicleClass\":\"A\""))
         assertTrue(body, body.contains("\"polyline\":\""))
+    }
+
+    private fun toll(cents: Long, motorway: String) = """
+        {"minChargeInCents":$cents,"maxChargeInCents":$cents,
+         "gantryVisits":[{"gantry":{"motorwayName":"$motorway"}}]}
+    """.trimIndent()
+
+    private fun matchOf(totalCents: Long, vararg tolls: String) =
+        """{"tollResponse":{"match":{"confidence":0.95,"minChargeInCents":$totalCents,"maxChargeInCents":$totalCents,
+            "tollsCharged":[${tolls.joinToString(",")}]}}}"""
+
+    @Test
+    fun listsEachTollSeparately() {
+        val body = matchOf(343 + 913, toll(343, "Lane Cove Tunnel"), toll(913, "M2 Motorway"))
+        val result = TfnswTollCalculator("k", FakePost(200 to body)).lookup(route, departure) as TollLookup.Found
+        assertEquals(
+            listOf(TollCharge(listOf("Lane Cove Tunnel"), Money(343)), TollCharge(listOf("M2 Motorway"), Money(913))),
+            result.tolls,
+        )
+        assertEquals(Money(1_256), result.amount)
+        assertEquals(listOf("Lane Cove Tunnel", "M2 Motorway"), result.roads)
+    }
+
+    @Test
+    fun skipsFreeTolls() {
+        val body = matchOf(343, toll(0, "Sydney Harbour Tunnel"), toll(343, "Lane Cove Tunnel"))
+        val result = TfnswTollCalculator("k", FakePost(200 to body)).lookup(route, departure) as TollLookup.Found
+        assertEquals(listOf(TollCharge(listOf("Lane Cove Tunnel"), Money(343))), result.tolls)
+    }
+
+    @Test
+    fun combinesTollsWhenSeparatePricesDontAddUp() {
+        val body = matchOf(1_000, toll(343, "Lane Cove Tunnel"), toll(913, "M2 Motorway"))
+        val result = TfnswTollCalculator("k", FakePost(200 to body)).lookup(route, departure) as TollLookup.Found
+        assertEquals(listOf(TollCharge(listOf("Lane Cove Tunnel", "M2 Motorway"), Money(1_000))), result.tolls)
     }
 
     @Test
@@ -57,7 +92,7 @@ class TfnswTollCalculatorTest {
         val notFound = """{"ErrorDetails":{"Message":"Requested resource was not found"}}"""
         val http = FakePost(404 to notFound, 200 to laneCove)
         val result = TfnswTollCalculator("k", http).lookup(route, departure)
-        assertEquals(TollLookup.Found(Money(343), listOf("Lane Cove Tunnel")), result)
+        assertEquals(TollLookup.Found(listOf(TollCharge(listOf("Lane Cove Tunnel"), Money(343)))), result)
         assertTrue(http.bodies[0].contains("\"accuracy\":15"))
         assertTrue(http.bodies[1].contains("\"accuracy\":30"))
     }
