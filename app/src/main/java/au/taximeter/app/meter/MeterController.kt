@@ -5,6 +5,7 @@ import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
 import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
+import au.taximeter.fare.holidays.NswPublicHolidays
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
@@ -229,7 +230,7 @@ class MeterController private constructor(private val application: Application) 
     private fun now() = gps.clock.elapsedMillis()
 
     // Rates are read fresh for each trip, so changes in Fare settings apply from the next trip.
-    private fun newTripMeter() = TripMeter(tariffs.current(), AREA)
+    private fun newTripMeter() = TripMeter(tariffs.current(), AREA, NswPublicHolidays)
 
     companion object {
         @Volatile private var instance: MeterController? = null
@@ -239,8 +240,9 @@ class MeterController private constructor(private val application: Application) 
             instance ?: synchronized(this) { instance ?: MeterController(application).also { instance = it } }
 
 
-        // NSW urban fares only for now. Public holidays are not loaded yet, so holiday rates and
-        // the day-before-holiday peak charge don't apply.
+        // NSW urban fares only for now. Night and peak rates come from the trip start time, and
+        // NswPublicHolidays supplies the holiday dates for holiday rates and the day-before-holiday
+        // peak charge (KAN-26).
         private const val STATE = "NSW"
         private const val AREA = "urban"
         private const val TICK_MILLIS = 250L

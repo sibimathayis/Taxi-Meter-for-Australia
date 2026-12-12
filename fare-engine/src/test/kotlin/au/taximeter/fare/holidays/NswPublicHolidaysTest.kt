@@ -1,0 +1,82 @@
+package au.taximeter.fare.holidays
+
+import au.taximeter.fare.estimate
+import au.taximeter.fare.tariff.TariffLoader
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+class NswPublicHolidaysTest {
+    private fun dates(vararg s: String) = s.map(LocalDate::parse).toSortedSet()
+
+    /** The NSW Government list for 2026 (nsw.gov.au/about-nsw/public-holidays, checked 2026-12-12). */
+    @Test
+    fun matches2026GovernmentList() {
+        assertEquals(
+            dates(
+                "2026-01-01", "2026-01-26", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06",
+                "2026-04-25", "2026-04-27", "2026-06-08", "2026-10-05", "2026-12-25", "2026-12-26", "2026-12-28",
+            ),
+            NswPublicHolidays.holidaysIn(2026),
+        )
+    }
+
+    @Test
+    fun matches2027GovernmentList() {
+        assertEquals(
+            dates(
+                "2027-01-01", "2027-01-26", "2027-03-26", "2027-03-27", "2027-03-28", "2027-03-29",
+                "2027-04-25", "2027-04-26", "2027-06-14", "2027-10-04", "2027-12-25", "2027-12-26",
+                "2027-12-27", "2027-12-28",
+            ),
+            NswPublicHolidays.holidaysIn(2027),
+        )
+    }
+
+    @Test
+    fun australiaDayOnAWeekendMovesToMonday() {
+        // 26 January 2025 was a Sunday.
+        assertFalse(NswPublicHolidays.isPublicHoliday(LocalDate.parse("2025-01-26")))
+        assertTrue(NswPublicHolidays.isPublicHoliday(LocalDate.parse("2025-01-27")))
+    }
+
+    @Test
+    fun christmasOnSundayAddsTuesday() {
+        // 2022: Christmas Sunday, Boxing Day Monday, extra Tuesday 27th.
+        assertTrue(NswPublicHolidays.isPublicHoliday(LocalDate.parse("2022-12-27")))
+    }
+
+    @Test
+    fun bankHolidayIsNotAPublicHoliday() {
+        assertFalse(NswPublicHolidays.isPublicHoliday(LocalDate.parse("2026-08-03")))
+    }
+
+    @Test
+    fun easterDates() {
+        assertEquals(LocalDate.parse("2026-04-05"), NswPublicHolidays.easterSunday(2026))
+        assertEquals(LocalDate.parse("2028-04-16"), NswPublicHolidays.easterSunday(2028))
+    }
+
+    private val nsw = TariffLoader.forState("NSW")
+
+    @Test
+    fun countryHolidayRateAppliesOnGoodFriday() {
+        val fare = nsw.estimate("country", LocalDateTime.parse("2026-04-03T10:00"), 5.0, holidays = NswPublicHolidays)
+        assertEquals("holiday", fare.distanceRateId)
+        val ordinaryFriday = nsw.estimate("country", LocalDateTime.parse("2026-04-10T10:00"), 5.0, holidays = NswPublicHolidays)
+        assertEquals("day", ordinaryFriday.distanceRateId)
+    }
+
+    @Test
+    fun urbanPeakChargeAppliesTheNightBeforeAPublicHoliday() {
+        // Thursday 24 December 2026, 11pm: Christmas Day is next.
+        val fare = nsw.estimate("urban", LocalDateTime.parse("2026-12-24T23:00"), 5.0, holidays = NswPublicHolidays)
+        assertEquals(listOf("Peak time hiring charge"), fare.extraCharges.map { it.name })
+        assertEquals("night", fare.distanceRateId)
+        val ordinaryThursday = nsw.estimate("urban", LocalDateTime.parse("2026-12-17T23:00"), 5.0, holidays = NswPublicHolidays)
+        assertTrue(ordinaryThursday.extraCharges.isEmpty())
+    }
+}
