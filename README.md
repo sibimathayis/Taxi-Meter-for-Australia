@@ -105,8 +105,14 @@ The parser and playback are in `fare-engine` (`au.taximeter.fare.replay`), unit 
 sample Sydney route and the real Home to Work route (Marsfield to Alexandria, 23.2 km) in
 `fare-engine/src/test/resources/routes/`.
 
-Not yet handled: running with the screen off or the app in the background (needs a foreground
-service), public holiday dates, and choosing a fare area other than NSW Urban.
+**Screen off and background (KAN-25).** From Start until Stop, `MeterService` (a foreground service
+of type location) keeps the meter running when the screen turns off or the app is minimised. It
+shows an ongoing notification with the running fare and distance; tapping it reopens the meter.
+The trip lives in `MeterController`, one per app process, so it also survives the activity being
+recreated. Start asks for notification permission on Android 13+; if the driver declines, the meter
+still runs in the background without the notification text.
+
+Not yet handled: public holiday dates, and choosing a fare area other than NSW Urban.
 
 ## Trip summary
 
