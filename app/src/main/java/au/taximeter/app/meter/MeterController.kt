@@ -186,7 +186,12 @@ class MeterController private constructor(private val application: Application) 
 
     /** Keeps the route for the trip's map (KAN-35). */
     private fun saveRoute(completed: CompletedTrip) {
-        val route = TripRoute(completed.startedAt.toEpochMilli(), completed.startedAt.toString(), completed.track)
+        val route = TripRoute(
+            tripId = completed.startedAt.toEpochMilli(),
+            startedAt = completed.startedAt.toString(),
+            points = completed.track,
+            waitingCentsPerMinute = completed.waitingCentsPerMinute,
+        )
         scope.launch(Dispatchers.IO) { runCatching { history.saveRoute(route) } }
     }
 

@@ -4,6 +4,7 @@ import au.taximeter.fare.Charge
 import au.taximeter.fare.Fare
 import au.taximeter.fare.FareMeter
 import au.taximeter.fare.Money
+import au.taximeter.fare.route.Leg
 import au.taximeter.fare.route.TrackPoint
 import au.taximeter.fare.tariff.PublicHolidayCalendar
 import au.taximeter.fare.tariff.StateTariff
@@ -70,8 +71,13 @@ data class CompletedTrip(
     val meteredMillis: Long,
     /** GPS positions used while the meter was running, in order. Used to look up tolls. */
     val route: List<RoutePoint> = emptyList(),
-    /** The same positions with the time each was taken, for the route map (KAN-35). */
+    /**
+     * The same positions with the time each was taken (KAN-35) and how the way to each was charged:
+     * by distance or as waiting time (KAN-36).
+     */
     val track: List<TrackPoint> = emptyList(),
+    /** The waiting time rate charged on this trip, in cents per minute, for the route map's pins. */
+    val waitingCentsPerMinute: Double = 0.0,
     /** Government levies charged on every trip, such as the NSW levy. Not part of [fare]. */
     val levies: List<Charge> = emptyList(),
     /** Times GPS was lost while moving (tunnels) and the distance was filled in afterwards. */
@@ -175,6 +181,7 @@ class TripMeter(
             meteredMillis = meteredMillis,
             route = route.toList(),
             track = track.toList(),
+            waitingCentsPerMinute = meter.waitingPerMinute.movePointRight(2).toDouble(),
             levies = levies(),
             gpsGaps = gpsGaps,
             gapDistanceKm = gapMetres / 1000,
@@ -192,13 +199,14 @@ class TripMeter(
         val previous = anchorFix
         if (previous == null) {
             // First position since Start or Resume: the time until now is waiting time.
-            if (fix.elapsedMillis > anchorMillis) {
-                meter.recordWaiting((fix.elapsedMillis - anchorMillis) / 1000.0)
+            val waited = (fix.elapsedMillis - anchorMillis).coerceAtLeast(0)
+            if (waited > 0) {
+                meter.recordWaiting(waited / 1000.0)
                 anchorMillis = fix.elapsedMillis
             }
             anchorFix = fix
             lastAccuracy = fix.accuracyMetres
-            addToRoute(fix)
+            addToRoute(fix, Leg.START, waited)
             return true
         }
         if (fix.elapsedMillis <= anchorMillis) return false // stale or duplicate fix
@@ -210,13 +218,18 @@ class TripMeter(
             meter.recordGap(metres, seconds)
             gpsGaps++
             gapMetres += metres
+            val drivingMillis = (metres / (tariff.speedThresholdKmh / 3.6) * 1000).toLong()
+            addToRoute(fix, Leg.GAP, (fix.elapsedMillis - anchorMillis - drivingMillis).coerceAtLeast(0))
         } else {
-            meter.record(if (metres < minMoveMetres) 0.0 else metres, seconds)
+            val moved = if (metres < minMoveMetres) 0.0 else metres
+            meter.record(moved, seconds)
+            // The same test FareMeter.record uses to charge by distance or by time.
+            val byDistance = moved / seconds * 3.6 >= tariff.speedThresholdKmh
+            if (byDistance) addToRoute(fix, Leg.DISTANCE, 0) else addToRoute(fix, Leg.WAITING, fix.elapsedMillis - anchorMillis)
         }
         anchorMillis = fix.elapsedMillis
         anchorFix = fix
         lastAccuracy = fix.accuracyMetres
-        addToRoute(fix)
         return true
     }
 
@@ -235,9 +248,9 @@ class TripMeter(
         )
     }
 
-    private fun addToRoute(fix: LocationFix) {
+    private fun addToRoute(fix: LocationFix, leg: Leg, waitingMillis: Long) {
         route.add(RoutePoint(fix.latitude, fix.longitude))
-        track.add(TrackPoint(fix.latitude, fix.longitude, (fix.elapsedMillis - startMillis).coerceAtLeast(0)))
+        track.add(TrackPoint(fix.latitude, fix.longitude, (fix.elapsedMillis - startMillis).coerceAtLeast(0), leg, waitingMillis))
     }
 
     private fun levies() = tariff.levies.map { Charge(it.name, it.amount.toMoney()) }
@@ -251,7 +264,14 @@ class TripMeter(
     private fun endRunning(nowMillis: Long) {
         // Time since the last fix is charged as waiting: with no newer position, there is no
         // distance to charge.
-        if (nowMillis > anchorMillis) meter!!.recordWaiting((nowMillis - anchorMillis) / 1000.0)
+        if (nowMillis > anchorMillis) {
+            meter!!.recordWaiting((nowMillis - anchorMillis) / 1000.0)
+            // Shown on the map as waiting where the taxi last was (KAN-36).
+            if (anchorFix != null && track.isNotEmpty()) {
+                val last = track.last()
+                track[track.size - 1] = last.copy(after = last.after + (nowMillis - anchorMillis))
+            }
+        }
         meteredMillis += (nowMillis - runningSince).coerceAtLeast(0)
         anchorMillis = nowMillis
         anchorFix = null

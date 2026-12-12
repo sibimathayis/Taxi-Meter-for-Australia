@@ -1,12 +1,16 @@
 package au.taximeter.app.route
 
 import android.content.ActivityNotFoundException
+import android.graphics.DashPathEffect
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,17 +29,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import au.taximeter.app.history.TripHistoryStore
 import au.taximeter.app.receipt.receiptsUri
+import au.taximeter.app.R
+import au.taximeter.fare.route.Leg
 import au.taximeter.fare.route.TrackPoint
 import au.taximeter.fare.route.TripRoute
+import au.taximeter.fare.route.WaitingPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.osmdroid.config.Configuration
@@ -94,6 +103,7 @@ fun RouteMapRoute(tripId: Long, onClose: () -> Unit, modifier: Modifier = Modifi
                         Text("Share GPX")
                     }
                 }
+                ChargingLegend(r)
                 RouteMap(r, modifier = Modifier.weight(1f).fillMaxWidth())
                 Text(
                     "Map © OpenStreetMap contributors. Google Maps shows an approximate route through points on this one.",
@@ -106,12 +116,39 @@ fun RouteMapRoute(tripId: Long, onClose: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** What the line colours mean, and how much of the trip was charged as waiting (KAN-36). */
+@Composable
+private fun ChargingLegend(route: TripRoute) {
+    val stops = route.waitingPeriods().size
+    Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("legend")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LegendItem(Color(DISTANCE_COLOUR), "Distance rate")
+            LegendItem(Color(WAITING_COLOUR), "Waiting time")
+            LegendItem(Color(GAP_COLOUR), "No GPS")
+        }
+        Text(
+            "Waiting time charged: ${formatDuration(route.waitingMillis)}" +
+                if (stops > 0) " · $stops ${if (stops == 1) "stop" else "stops"} pinned, tap a pin for details" else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun LegendItem(colour: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(width = 16.dp, height = 4.dp).background(colour))
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /**
- * An OpenStreetMap map showing [route] as a line with pick-up and drop-off pins, zoomed to fit.
- * [decorate] can add more overlays, such as where waiting time was charged.
+ * An OpenStreetMap map showing [route] with pick-up and drop-off pins, zoomed to fit. The line is
+ * purple where the distance rate was charged and orange where waiting time was, with a pin at each
+ * stop charged as waiting; tap a pin for how long it was and what it cost (KAN-36).
  */
 @Composable
-fun RouteMap(route: TripRoute, modifier: Modifier = Modifier, decorate: (MapView) -> Unit = {}) {
+fun RouteMap(route: TripRoute, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val map = remember {
         configureOsmdroid(context)
@@ -140,22 +177,18 @@ fun RouteMap(route: TripRoute, modifier: Modifier = Modifier, decorate: (MapView
     AndroidView(
         factory = { map },
         modifier = modifier.testTag("route-map"),
-        update = { view -> drawRoute(view, route, decorate) },
+        update = { view -> drawRoute(view, route) },
     )
 }
 
-private fun drawRoute(map: MapView, route: TripRoute, decorate: (MapView) -> Unit) {
+private fun drawRoute(map: MapView, route: TripRoute) {
     val points = route.points.map { GeoPoint(it.lat, it.lon) }
     map.overlays.clear()
-    map.overlays.add(
-        Polyline(map).apply {
-            setPoints(points)
-            outlinePaint.color = ROUTE_COLOUR
-            outlinePaint.strokeWidth = 12f
-            outlinePaint.isAntiAlias = true
-        },
-    )
-    decorate(map)
+    // One line per stretch charged the same way (KAN-36).
+    route.stretches().forEach { stretch ->
+        map.overlays.add(segment(map, stretch.points.map { GeoPoint(it.lat, it.lon) }, stretch.leg))
+    }
+    route.waitingPeriods().forEach { map.overlays.add(waitingPin(map, route, it)) }
     map.overlays.add(pin(map, points.first(), "Pick-up", formatTime(route, route.start!!)))
     map.overlays.add(pin(map, points.last(), "Drop-off", formatTime(route, route.end!!)))
     val box = BoundingBox.fromGeoPointsSafe(points)
@@ -165,6 +198,31 @@ private fun drawRoute(map: MapView, route: TripRoute, decorate: (MapView) -> Uni
         map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false, 96) }
     }
     map.invalidate()
+}
+
+private fun segment(map: MapView, points: List<GeoPoint>, leg: Leg) = Polyline(map).apply {
+    setPoints(points)
+    outlinePaint.color = when (leg) {
+        Leg.DISTANCE -> DISTANCE_COLOUR
+        Leg.WAITING -> WAITING_COLOUR
+        Leg.GAP -> GAP_COLOUR
+        Leg.START -> PAUSED_COLOUR
+    }
+    outlinePaint.strokeWidth = 12f
+    outlinePaint.isAntiAlias = true
+    if (leg == Leg.GAP || leg == Leg.START) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(24f, 16f), 0f)
+}
+
+/** A pin where waiting time was charged; tapping it shows how long and roughly what it cost. */
+private fun waitingPin(map: MapView, route: TripRoute, period: WaitingPeriod) = Marker(map).apply {
+    position = GeoPoint(period.at.lat, period.at.lon)
+    icon = ContextCompat.getDrawable(map.context, R.drawable.waiting_pin)
+    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+    title = "Waiting ${formatDuration(period.millis)}"
+    snippet = buildString {
+        append(formatClock(route, period.startMillis)).append(" to ").append(formatClock(route, period.endMillis))
+        period.charge?.let { append("<br>About $it at the waiting rate") }
+    }
 }
 
 private fun pin(map: MapView, at: GeoPoint, title: String, snippet: String) = Marker(map).apply {
@@ -213,7 +271,27 @@ private fun shareGpx(context: Context, route: TripRoute) {
     }
 }
 
-private const val ROUTE_COLOUR = 0xFF6A1B9A.toInt()
+private const val DISTANCE_COLOUR = 0xFF6A1B9A.toInt() // purple
+private const val WAITING_COLOUR = 0xFFEF6C00.toInt() // orange
+private const val GAP_COLOUR = 0xFF757575.toInt() // grey, dashed: GPS lost
+private const val PAUSED_COLOUR = 0xFFBDBDBD.toInt() // light grey, dashed: meter paused, not charged
+private val clockFormat = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.ENGLISH)
+
+/** For example `1 min 20 s`. */
+fun formatDuration(millis: Long): String {
+    val total = (millis + 500) / 1000
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return when {
+        h > 0 -> "$h h $m min"
+        m > 0 -> if (s > 0) "$m min $s s" else "$m min"
+        else -> "$s s"
+    }
+}
+
+private fun formatClock(route: TripRoute, millis: Long): String =
+    route.timeAt(millis).atZone(ZoneId.systemDefault()).format(clockFormat).replace("AM", "am").replace("PM", "pm")
 private val timeFormat = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH)
 private val fileFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm", Locale.ROOT)
 
