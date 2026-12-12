@@ -28,6 +28,9 @@ object TariffEditor {
     /** Keys whose string values are dollar amounts. */
     private val AMOUNT_KEYS = setOf("hiringCharge", "waitingPerMinute", "perKm", "amount")
 
+    /** Maps from distance rate id to an amount, such as a night flagfall. */
+    private val BY_RATE_KEYS = setOf("hiringChargeByRate", "waitingPerMinuteByRate")
+
     /** Most decimal places an amount may have. Waiting rates such as 1.081 per minute need three. */
     private const val MAX_DECIMALS = 3
 
@@ -104,8 +107,10 @@ object TariffEditor {
                 if (path.size == 2 && path[0] == "areas") here = Context(group = element.str("name") ?: path[1])
                 for ((key, child) in element) {
                     val childPath = path + key
-                    if (key in AMOUNT_KEYS && child is JsonPrimitive && child.isString) {
-                        out += EditableAmount(childPath.joinToString("."), here.group, label(key, element, here), child.content)
+                    val byRate = path.lastOrNull() in BY_RATE_KEYS
+                    if ((key in AMOUNT_KEYS || byRate) && child is JsonPrimitive && child.isString) {
+                        val label = if (byRate) byRateLabel(path.last(), key) else label(key, element, here)
+                        out += EditableAmount(childPath.joinToString("."), here.group, label, child.content)
                     } else {
                         val childCtx = if (path.lastOrNull() == "distanceRates") here.copy(rate = key) else here
                         collect(child, childPath, childCtx, out)
@@ -126,6 +131,11 @@ object TariffEditor {
             if (from == "0") "$rate rate per km" else "$rate rate per km from $from km"
         }
         else -> owner.str("name") ?: key
+    }
+
+    private fun byRateLabel(mapKey: String, rate: String): String {
+        val name = rate.replaceFirstChar { it.uppercase() }
+        return if (mapKey == "hiringChargeByRate") "$name flagfall" else "$name waiting time per minute"
     }
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

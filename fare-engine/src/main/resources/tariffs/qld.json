@@ -1,0 +1,109 @@
+{
+  "state": "QLD",
+  "timeZone": "Australia/Brisbane",
+  "source": "Department of Transport and Main Roads, taxi fare stickers for South East Queensland and regional Queensland (https://www.tmr.qld.gov.au/business-industry/taxi-and-limousine/industry-information/taxi/taxi-fares-service-areas-and-maps), maximum fares from 1 July 2026. Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [],
+  "areas": {
+    "seq": {
+      "name": "South East Queensland",
+      "hiringCharge": "3.80",
+      "waitingPerMinute": "1.04",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.77"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.77"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "6.20"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "07:00",
+            "to": "19:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    },
+    "regional": {
+      "name": "Regional Queensland",
+      "hiringCharge": "3.80",
+      "waitingPerMinute": "1.04",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.88"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.88"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "night": "6.20"
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "07:00",
+            "to": "19:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    }
+  }
+}

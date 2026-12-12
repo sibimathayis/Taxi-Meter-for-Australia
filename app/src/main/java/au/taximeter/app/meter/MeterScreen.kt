@@ -216,6 +216,14 @@ fun MeterScreen(
         Spacer(Modifier.weight(1f))
         Controls(reading.state, onStart, onPause, onResume, onStop, onNewTrip)
 
+        if (state.regionLabel.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Fare area: ${state.regionLabel}",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.testTag("fare-area"),
+            )
+        }
         if (versionText.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(

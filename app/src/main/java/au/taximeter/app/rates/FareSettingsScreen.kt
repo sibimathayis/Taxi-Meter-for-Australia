@@ -57,7 +57,9 @@ fun FareSettingsRoute(onClose: () -> Unit, modifier: Modifier = Modifier, viewMo
         onReset = viewModel::resetToBuiltIn,
         // Some file managers label JSON files as plain text or octet-stream.
         onImport = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-        onExport = { exportLauncher.launch("taxi-rates-nsw.json") },
+        onExport = { exportLauncher.launch("taxi-rates-${state.region.state.lowercase()}.json") },
+        regions = viewModel.allRegions,
+        onSelectRegion = viewModel::selectRegion,
         onDismissMessage = viewModel::messageShown,
         onClose = onClose,
         modifier = modifier,
@@ -77,8 +79,11 @@ fun FareSettingsScreen(
     onDismissMessage: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    regions: List<FareRegion> = emptyList(),
+    onSelectRegion: (FareRegion) -> Unit = {},
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var pickRegion by rememberSaveable { mutableStateOf(false) }
     val invalid = state.invalidKeys
 
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -86,6 +91,11 @@ fun FareSettingsScreen(
             Text("Fare settings", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             TextButton(onClick = onClose, modifier = Modifier.testTag("close")) { Text("Done") }
         }
+        OutlinedButton(
+            onClick = { pickRegion = true },
+            enabled = regions.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("fare-area"),
+        ) { Text("Fare area: ${state.region.label}") }
         Text(
             text = statusText(state),
             style = MaterialTheme.typography.bodyMedium,
@@ -139,6 +149,29 @@ fun FareSettingsScreen(
                 ) { Text("Reset") }
             }
         }
+    }
+
+    if (pickRegion) {
+        AlertDialog(
+            onDismissRequest = { pickRegion = false },
+            title = { Text("Fare area") },
+            text = {
+                LazyColumn {
+                    items(regions, key = { "${it.state}/${it.area}" }) { region ->
+                        TextButton(
+                            onClick = { pickRegion = false; onSelectRegion(region) },
+                            modifier = Modifier.fillMaxWidth().testTag("region:${region.state}/${region.area}"),
+                        ) {
+                            Text(
+                                text = if (region == state.region) "✓ ${region.label}" else region.label,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickRegion = false }) { Text("Cancel") } },
+        )
     }
 
     if (confirmReset) {

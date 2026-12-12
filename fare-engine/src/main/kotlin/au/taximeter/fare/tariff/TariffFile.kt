@@ -25,6 +25,10 @@ internal data class AreaFile(
     val hiringCharge: String,
     val waitingPerMinute: String,
     val distanceRates: Map<String, List<BandFile>>,
+    /** Flagfall for trips on a given distance rate, where it differs from [hiringCharge] (for example a night flagfall). */
+    val hiringChargeByRate: Map<String, String> = emptyMap(),
+    /** Waiting rate for trips on a given distance rate, where it differs from [waitingPerMinute]. */
+    val waitingPerMinuteByRate: Map<String, String> = emptyMap(),
     val defaultDistanceRate: String,
     val distanceRateRules: List<RateRuleFile> = emptyList(),
     val extraHiringCharges: List<ExtraChargeFile> = emptyList(),

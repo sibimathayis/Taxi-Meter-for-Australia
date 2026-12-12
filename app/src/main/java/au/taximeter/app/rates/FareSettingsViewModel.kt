@@ -23,6 +23,8 @@ data class FareSettingsState(
     val savedAt: Instant? = null,
     /** A result to show once, such as "Rates saved" or what was wrong with an imported file. */
     val message: String? = null,
+    /** The state and fare area the meter charges for (KAN-27). */
+    val region: FareRegion = FareRegion.DEFAULT,
 ) {
     fun valueOf(amount: EditableAmount): String = edits[amount.key] ?: amount.value
 
@@ -36,7 +38,8 @@ data class FareSettingsState(
 
 /** Lets the driver change fares on the phone, and import or export the rates file. */
 class FareSettingsViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = TariffRepository(application)
+    private val regions = FareRegionStore(application)
+    private var repository = TariffRepository(application, regions.region.state)
     private val resolver = application.contentResolver
 
     private val _state = MutableStateFlow(FareSettingsState())
@@ -48,6 +51,16 @@ class FareSettingsViewModel(application: Application) : AndroidViewModel(applica
 
     fun edit(key: String, value: String) {
         _state.value = _state.value.copy(edits = _state.value.edits + (key to value), message = null)
+    }
+
+    /** Every state and fare area the driver can choose. */
+    val allRegions: List<FareRegion> get() = FareRegion.all
+
+    /** Switches the meter to [region] from the next trip, and shows that state's rates. */
+    fun selectRegion(region: FareRegion) {
+        regions.region = region
+        repository = TariffRepository(getApplication<Application>(), region.state)
+        reload(message = "Fare area set to ${region.label}. It applies from the next trip.")
     }
 
     fun discardEdits() {
@@ -101,6 +114,7 @@ class FareSettingsViewModel(application: Application) : AndroidViewModel(applica
             isCustom = repository.isCustom,
             savedAt = repository.savedAt,
             message = message,
+            region = regions.region,
         )
     }
 }

@@ -1,0 +1,56 @@
+{
+  "state": "ACT",
+  "timeZone": "Australia/Sydney",
+  "source": "ACT Road Transport (Public Passenger Services) Maximum Fares for Taxi Services Determination 2026 (No 1), DI2026-35, column 5 fares from 1 July 2026 (https://www.legislation.act.gov.au/di/2026-35/). Waiting $63.85 an hour. Speed threshold not published there; 26 km/h assumed. Checked 2026-12-12.",
+  "speedThresholdKmh": 26,
+  "levies": [],
+  "areas": {
+    "canberra": {
+      "name": "Canberra",
+      "hiringCharge": "6.15",
+      "waitingPerMinute": "1.064",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.55"
+          }
+        ],
+        "night": [
+          {
+            "fromKm": 0,
+            "perKm": "2.90"
+          }
+        ]
+      },
+      "defaultDistanceRate": "night",
+      "distanceRateRules": [
+        {
+          "rate": "night",
+          "when": {
+            "on": [
+              "PUBLIC_HOLIDAY"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "day",
+          "when": {
+            "on": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY"
+            ],
+            "from": "06:00",
+            "to": "21:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    }
+  }
+}

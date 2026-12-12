@@ -115,12 +115,26 @@ still runs in the background without the notification text.
 **Night, peak and public holiday rates (KAN-26).** The rate is chosen automatically from the time
 the trip starts, in Sydney time: night rate 10pm to 6am, the peak time hiring charge on Friday,
 Saturday and the night before a public holiday, and (Country) the holiday rate on Sundays and
-public holidays. NSW public holidays come from `fare-engine/.../holidays/NswPublicHolidays.kt`,
-which works them out for any year from the Public Holidays Act 2010 (Easter, King's Birthday,
-weekend substitutes and so on) plus one-off declared days such as the extra Anzac Day Monday in
-2026 and 2027. Local regional holidays and the August Bank Holiday are not included.
+public holidays. Public holidays for every state and territory come from
+`fare-engine/.../holidays/AustralianPublicHolidays.kt`, which works them out for any year from each
+state's rules (Easter, King's Birthday, weekend substitutes and so on) plus one-off declared days
+such as the extra NSW Anzac Day Monday in 2026 and 2027 and the Victorian AFL Grand Final Friday.
+Local holidays, bank holidays and part-day holidays (Christmas Eve from 7pm) are not included.
 
-Not yet handled: choosing a fare area other than NSW Urban.
+**Fare areas in every state and territory (KAN-27).** Fare settings has a **Fare area** picker:
+NSW Urban and Country, Melbourne Metropolitan and Victorian Large Regional, South East and regional
+Queensland, Metropolitan Adelaide, Metropolitan Perth, Tasmanian Urban, other regional and King and
+Flinders Islands, Canberra, and Darwin, Alice Springs, Katherine and Nhulunbuy. Each state's rates
+are in `fare-engine/src/main/resources/tariffs/<state>.json` with the source they came from, and can
+be edited in Fare settings like the NSW ones. A tariff can now give a rate its own flagfall and
+waiting rate (`hiringChargeByRate`, `waitingPerMinuteByRate`), and a time window can name dates
+(`DATE:12-25`). Extra charges with the same name are charged once, so one fee can have several
+windows. The meter screen shows the area in use; a new area applies from the next trip. Automatic
+tolls (TfNSW) only run for NSW trips, and levies come from the state's file (NSW $1.32, SA $2.10).
+
+Rates are picked when the trip starts. Not included yet: high occupancy tariffs, WA regional
+divisions, rural Queensland, SA country fares and Tennant Creek. Only Victoria publishes its speed
+threshold (21 km/h); the others use 26 km/h like NSW until confirmed.
 
 ## Trip summary
 

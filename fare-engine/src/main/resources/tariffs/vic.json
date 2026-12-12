@@ -1,0 +1,164 @@
+{
+  "state": "VIC",
+  "timeZone": "Australia/Melbourne",
+  "source": "Essential Services Commission, Maximum taxi fares (https://www.esc.vic.gov.au/transport/commercial-passenger-vehicle-prices/maximum-taxi-fares), unbooked time-or-distance fares from 23 September 2025. The page notes the ESC stopped regulating these prices after 2026 amendments to the Passenger Vehicle Industry Act 2017, so operators may charge less. Checked 2026-12-12.",
+  "speedThresholdKmh": 21,
+  "levies": [],
+  "areas": {
+    "metro": {
+      "name": "Melbourne Metropolitan and Urban",
+      "hiringCharge": "5.25",
+      "waitingPerMinute": "0.713",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.037"
+          }
+        ],
+        "overnight": [
+          {
+            "fromKm": 0,
+            "perKm": "2.265"
+          }
+        ],
+        "peak": [
+          {
+            "fromKm": 0,
+            "perKm": "2.493"
+          }
+        ]
+      },
+      "hiringChargeByRate": {
+        "overnight": "6.55",
+        "peak": "7.80"
+      },
+      "waitingPerMinuteByRate": {
+        "overnight": "0.792",
+        "peak": "0.872"
+      },
+      "defaultDistanceRate": "day",
+      "distanceRateRules": [
+        {
+          "rate": "peak",
+          "when": {
+            "on": [
+              "FRIDAY",
+              "SATURDAY"
+            ],
+            "from": "22:00",
+            "to": "04:00"
+          }
+        },
+        {
+          "rate": "peak",
+          "when": {
+            "on": [
+              "DATE:12-25",
+              "DATE:12-26",
+              "DATE:01-01"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "peak",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "18:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "rate": "overnight",
+          "when": {
+            "on": [
+              "EVERY_DAY"
+            ],
+            "from": "17:00",
+            "to": "09:00"
+          }
+        }
+      ],
+      "extraHiringCharges": []
+    },
+    "regional": {
+      "name": "Large Regional (Geelong, Ballarat, Bendigo)",
+      "hiringCharge": "4.50",
+      "waitingPerMinute": "0.808",
+      "distanceRates": {
+        "day": [
+          {
+            "fromKm": 0,
+            "perKm": "2.308"
+          }
+        ]
+      },
+      "defaultDistanceRate": "day",
+      "distanceRateRules": [],
+      "extraHiringCharges": [
+        {
+          "name": "Late-night fee",
+          "amount": "4.30",
+          "when": {
+            "on": [
+              "FRIDAY",
+              "SATURDAY"
+            ],
+            "from": "19:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "name": "Late-night fee",
+          "amount": "4.30",
+          "when": {
+            "on": [
+              "EVERY_DAY"
+            ],
+            "from": "00:00",
+            "to": "06:00"
+          }
+        },
+        {
+          "name": "Holiday fee",
+          "amount": "5.25",
+          "when": {
+            "on": [
+              "DAY_BEFORE_PUBLIC_HOLIDAY"
+            ],
+            "from": "19:00",
+            "to": "06:00"
+          }
+        },
+        {
+          "name": "Holiday fee",
+          "amount": "5.25",
+          "when": {
+            "on": [
+              "DATE:12-25",
+              "DATE:12-26",
+              "DATE:01-01"
+            ],
+            "from": "00:00",
+            "to": "00:00"
+          }
+        },
+        {
+          "name": "Holiday fee",
+          "amount": "5.25",
+          "when": {
+            "on": [
+              "DATE:12-31"
+            ],
+            "from": "18:00",
+            "to": "00:00"
+          }
+        }
+      ]
+    }
+  }
+}

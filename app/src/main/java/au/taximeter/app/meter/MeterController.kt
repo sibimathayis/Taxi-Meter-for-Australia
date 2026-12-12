@@ -5,7 +5,7 @@ import au.taximeter.app.BuildConfig
 import au.taximeter.app.dev.DevTools
 import au.taximeter.app.location.LocationSource
 import au.taximeter.fare.Money
-import au.taximeter.fare.holidays.NswPublicHolidays
+import au.taximeter.fare.holidays.AustralianPublicHolidays
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
 import au.taximeter.fare.summary.TripSummary
@@ -15,11 +15,13 @@ import au.taximeter.fare.toll.TollCharge
 import au.taximeter.fare.toll.TollCalculator
 import au.taximeter.fare.toll.TollLookup
 import au.taximeter.fare.trip.CompletedTrip
+import au.taximeter.app.rates.FareRegionStore
 import au.taximeter.app.rates.TariffRepository
 import au.taximeter.app.voice.VoiceAnnouncer
 import au.taximeter.fare.trip.LocationFix
 import au.taximeter.fare.trip.MeterReading
 import au.taximeter.fare.trip.TripMeter
+import au.taximeter.fare.trip.TripState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +44,8 @@ data class MeterUiState(
     val summary: TripSummary? = null,
     /** What the automatic toll lookup is doing for the finished trip, shown on the summary. */
     val tollStatus: TollStatus = TollStatus.Off,
+    /** The state and fare area being charged, for example `NSW · Urban` (KAN-27). */
+    val regionLabel: String = "",
 )
 
 /** Progress of the automatic toll lookup for a finished trip. */
@@ -71,7 +75,9 @@ sealed interface TollStatus {
  */
 class MeterController private constructor(private val application: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val tariffs = TariffRepository(application, STATE)
+    /** The state and fare area chosen in Fare settings, read fresh for each trip (KAN-27). */
+    private val regions = FareRegionStore(application)
+    private var region = regions.region
     /** Real GPS, or in debug builds a test route played back in its place. */
     val location: LocationSource = DevTools.locationSource(application)
     private val gps get() = location
@@ -81,7 +87,7 @@ class MeterController private constructor(private val application: Application) 
     private val tolls: TollCalculator? =
         BuildConfig.TFNSW_API_KEY.takeIf { it.isNotBlank() }?.let { TfnswTollCalculator(it) }
 
-    private val _ui = MutableStateFlow(MeterUiState(trip.reading(now()), gps.isGpsEnabled()))
+    private val _ui = MutableStateFlow(MeterUiState(trip.reading(now()), gps.isGpsEnabled(), regionLabel = region.label))
     val ui: StateFlow<MeterUiState> = _ui.asStateFlow()
 
     /** Speaks trip start, trip end and toll progress to the driver (KAN-19). */
@@ -101,6 +107,7 @@ class MeterController private constructor(private val application: Application) 
     fun start() {
         // Pick up any fare changes made in Fare settings since this trip meter was made.
         trip = newTripMeter()
+        _ui.value = _ui.value.copy(regionLabel = region.label)
         gps.onTripStarted()
         trip.start(gps.clock.instant(), now())
         startGpsAndTicker()
@@ -127,7 +134,7 @@ class MeterController private constructor(private val application: Application) 
         _ui.value = _ui.value.copy(
             reading = trip.reading(now()),
             summary = TripSummary(completed),
-            tollStatus = if (tolls != null) TollStatus.Checking else TollStatus.Off,
+            tollStatus = if (nswTolls != null) TollStatus.Checking else TollStatus.Off,
         )
         lookUpTolls(completed)
     }
@@ -137,7 +144,7 @@ class MeterController private constructor(private val application: Application) 
      * total until the driver confirms; after that they can still remove any one, since TfNSW gives estimates.
      */
     private fun lookUpTolls(completed: CompletedTrip) {
-        val tolls = tolls ?: return
+        val tolls = nswTolls ?: return
         tollJob = scope.launch {
             val shownAt = TimeSource.Monotonic.markNow()
             val result = withContext(Dispatchers.IO) { tolls.lookup(completed.route, completed.startedAt) }
@@ -192,11 +199,16 @@ class MeterController private constructor(private val application: Application) 
         tollJob?.cancel()
         trip = newTripMeter()
         MeterService.stop(application)
-        _ui.value = MeterUiState(trip.reading(now()), gps.isGpsEnabled())
+        _ui.value = MeterUiState(trip.reading(now()), gps.isGpsEnabled(), regionLabel = region.label)
     }
 
     /** Re-checks whether location is on, for example when the app comes back to the foreground. */
     fun refreshGpsEnabled() {
+        // Between trips, pick up a fare area changed in Fare settings so the meter screen shows it.
+        if (trip.state == TripState.READY) {
+            trip = newTripMeter()
+            _ui.value = _ui.value.copy(reading = trip.reading(now()), regionLabel = region.label)
+        }
         _ui.value = _ui.value.copy(gpsEnabled = gps.isGpsEnabled())
     }
 
@@ -230,7 +242,16 @@ class MeterController private constructor(private val application: Application) 
     private fun now() = gps.clock.elapsedMillis()
 
     // Rates are read fresh for each trip, so changes in Fare settings apply from the next trip.
-    private fun newTripMeter() = TripMeter(tariffs.current(), AREA, NswPublicHolidays)
+    private fun newTripMeter(): TripMeter {
+        region = regions.region
+        val tariff = TariffRepository(application, region.state).current()
+        // A driver's own rates file might not have the chosen area; fall back to its first one.
+        val area = region.area.takeIf { it in tariff.areas } ?: tariff.areas.keys.first()
+        return TripMeter(tariff, area, AustralianPublicHolidays.forState(region.state))
+    }
+
+    /** The automatic toll lookup uses Transport for NSW, so it only runs for NSW trips. */
+    private val nswTolls: TollCalculator? get() = tolls.takeIf { region.state == "NSW" }
 
     companion object {
         @Volatile private var instance: MeterController? = null
@@ -240,11 +261,6 @@ class MeterController private constructor(private val application: Application) 
             instance ?: synchronized(this) { instance ?: MeterController(application).also { instance = it } }
 
 
-        // NSW urban fares only for now. Night and peak rates come from the trip start time, and
-        // NswPublicHolidays supplies the holiday dates for holiday rates and the day-before-holiday
-        // peak charge (KAN-26).
-        private const val STATE = "NSW"
-        private const val AREA = "urban"
         private const val TICK_MILLIS = 250L
         /** Shortest time the "Calculating tolls" dialog shows after Stop. */
         private val MIN_CALCULATING_TOLLS = 5.seconds
