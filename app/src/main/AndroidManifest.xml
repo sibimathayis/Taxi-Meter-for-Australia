@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Automatic tolls look up the driven route with the Transport for NSW Toll Calculator. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps the meter running with the screen off or the app minimised (KAN-25). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Voice announcements (KAN-19): lets the app find the device's text-to-speech engine on Android 11+. -->
     <queries>
         <intent>
@@ -23,12 +28,17 @@
         android:theme="@style/Theme.TaxiMeter">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".meter.MeterService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
 </manifest>

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,15 +52,19 @@ import au.taximeter.fare.trip.TripState
 
 /** The meter screen, wired to its [MeterViewModel], GPS and the location permission prompt. */
 @Composable
-fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, viewModel: MeterViewModel = viewModel()) {
+fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, meterViewModel: MeterViewModel = viewModel()) {
+    val viewModel = meterViewModel.meter
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
         // Approximate location alone is not accurate enough to measure a fare.
+        // Notifications are optional: without them the meter still runs in the background, the
+        // running-fare notification just isn't shown.
         if (granted[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
             permissionDenied = false
             viewModel.start()
@@ -98,12 +103,13 @@ fun MeterRoute(onOpenFareSettings: () -> Unit, modifier: Modifier = Modifier, vi
             permissionDenied = permissionDenied,
             modifier = modifier,
             onStart = {
-                if (hasFineLocation(context)) {
+                val missing = missingStartPermissions(context)
+                if (missing.isEmpty() || (hasFineLocation(context) && askedForNotifications)) {
                     viewModel.start()
                 } else {
-                    permissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                    )
+                    // Asked once per screen: a driver who declines notifications is not asked at every Start.
+                    askedForNotifications = true
+                    permissionLauncher.launch(missing.toTypedArray())
                 }
             },
             onPause = viewModel::pause,
@@ -289,6 +295,19 @@ private fun rateText(fare: Fare, levies: List<Charge>): String {
     // The fare shown includes the levies, so say so.
     val levyNotes = levies.map { "incl. ${it.name} ${it.amount}" }
     return (listOf(rate) + fare.extraCharges.map { it.name } + levyNotes).joinToString(" · ")
+}
+
+/** Permissions to ask for at Start: precise location, and on Android 13+ notifications for the running fare. */
+private fun missingStartPermissions(context: Context): List<String> = buildList {
+    if (!hasFineLocation(context)) {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 private fun hasFineLocation(context: Context) =
