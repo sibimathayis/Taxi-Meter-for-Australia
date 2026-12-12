@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    // OpenStreetMap map of each trip's route (KAN-35). No API key needed.
+    implementation(libs.osmdroid)
 
     testImplementation(libs.junit)
 

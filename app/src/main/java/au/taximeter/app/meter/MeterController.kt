@@ -9,6 +9,7 @@ import au.taximeter.fare.fees.AirportFees
 import au.taximeter.fare.fees.FixedFare
 import au.taximeter.fare.fees.FixedFares
 import au.taximeter.fare.history.TripRecord
+import au.taximeter.fare.route.TripRoute
 import au.taximeter.fare.holidays.AustralianPublicHolidays
 import au.taximeter.fare.summary.Extra
 import au.taximeter.fare.summary.ExtraKind
@@ -160,6 +161,7 @@ class MeterController private constructor(private val application: Application) 
         val completed = trip.stop(gps.clock.instant(), now())
         stopGpsAndTicker()
         MeterService.stop(application)
+        saveRoute(completed)
         val fixed = fixedFares.forTrip(region.state, completed.route, completed.startedAt)
         if (fixed != null) {
             // A fixed fare includes tolls, airport fees and levies, so there is nothing to look up (KAN-32).
@@ -180,6 +182,12 @@ class MeterController private constructor(private val application: Application) 
             fixedFare = null,
         )
         lookUpTolls(completed)
+    }
+
+    /** Keeps the route for the trip's map (KAN-35). */
+    private fun saveRoute(completed: CompletedTrip) {
+        val route = TripRoute(completed.startedAt.toEpochMilli(), completed.startedAt.toString(), completed.track)
+        scope.launch(Dispatchers.IO) { runCatching { history.saveRoute(route) } }
     }
 
     /** The metered summary, with airport fees as their own lines straight away (KAN-30); the driver can remove any. */

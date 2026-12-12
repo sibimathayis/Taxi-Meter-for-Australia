@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Automatic tolls look up the driven route with the Transport for NSW Toll Calculator. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The OpenStreetMap route map (KAN-35) checks for a connection before downloading map tiles. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keeps the meter running with the screen off or the app minimised (KAN-25). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />

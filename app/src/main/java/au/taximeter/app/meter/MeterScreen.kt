@@ -61,6 +61,8 @@ fun MeterRoute(
     onOpenFareSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
+    /** Opens the route map of a finished trip, by trip id (KAN-35). */
+    onOpenRoute: (tripId: Long) -> Unit = {},
     meterViewModel: MeterViewModel = viewModel(),
 ) {
     val viewModel = meterViewModel.meter
@@ -106,6 +108,7 @@ fun MeterRoute(
                 val notes = TripHistoryStore.get(context).history.value?.notesFor(record.id) ?: PassengerNotes()
                 shareReceipt(context, record, notes)
             },
+            onViewRoute = { onOpenRoute(summary.trip.startedAt.toEpochMilli()) },
             passengerSection = {
                 PassengerNotesSection(tripId = summary.trip.startedAt.toEpochMilli(), calculated = summary.total)
             },
